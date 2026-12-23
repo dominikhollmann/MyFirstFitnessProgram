@@ -4,7 +4,7 @@ Die App läuft im Android-Emulator. Das Testgerät TrainingPixel hat einen eigen
 
 ## Start im eingerichteten Projekt
 
-In PowerShell vom Projektverzeichnis aus ausführen.
+Für die bereits gebaute App im Projektverzeichnis auf **Training-PC.cmd** doppelklicken. Nach Quellcodeänderungen in PowerShell vom Projektverzeichnis aus neu bauen.
 
 ```powershell
 .\tools\Start-Training.ps1 -Build

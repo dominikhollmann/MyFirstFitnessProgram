@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([string]$Scenario='Check')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
