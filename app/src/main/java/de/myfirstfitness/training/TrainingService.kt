@@ -1,0 +1,232 @@
+package de.myfirstfitness.training
+
+import androidx.room.withTransaction
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.location.*
+import android.media.*
+import android.os.*
+import android.speech.tts.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONObject
+import java.util.Locale
+
+class TrainingService : Service(), LocationListener {
+    companion object {
+        val live = MutableStateFlow<JSONObject?>(null)
+        val finished = MutableStateFlow<String?>(null)
+        fun send(ctx: Context, action: String, data: String? = null) {
+            val i = Intent(ctx,TrainingService::class.java).setAction(action).putExtra("value",data)
+            if (action == "start") ctx.startForegroundService(i) else ctx.startService(i)
+        }
+    }
+
+    private val worker = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val location by lazy { getSystemService(LocationManager::class.java) }
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private val notifications by lazy { getSystemService(NotificationManager::class.java) }
+    private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        .setAudioAttributes(attrs).setOnAudioFocusChangeListener { if (it < 0) { voice?.stop(); release() } }.build()
+    private var voice: TextToSpeech? = null
+    private var ready = false
+    private var speechId = 0
+    private var current: JSONObject? = null
+    private var previous: Location? = null
+    private var anchor = 0L
+    private var closing = false
+    private var nextWrite = 0L
+    private var lastSave: Job? = null
+    private fun release() { audio.abandonAudioFocusRequest(focus) }
+    private fun say(text: String) {
+        if (!ready || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+        val id = (++speechId).toString()
+        if (voice?.speak(text,TextToSpeech.QUEUE_ADD,null,id) != TextToSpeech.SUCCESS) release()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        notifications.createNotificationChannel(NotificationChannel("active","Laufendes Training",NotificationManager.IMPORTANCE_LOW))
+        voice = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val tts = voice ?: return@TextToSpeech
+                tts.setAudioAttributes(attrs)
+                tts.language = Locale.GERMAN
+                tts.setOnUtteranceProgressListener(object: UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { worker.launch { if (id == speechId.toString()) release() } }
+                    @Deprecated("Legacy callback")
+                    override fun onError(id: String?) = onDone(id)
+                })
+                ready = true
+                current?.takeUnless { it.optBoolean("paused") }?.let { announce(it) }
+            }
+        }
+    }
+
+    private fun announce(s: JSONObject) {
+        val x = s.currentStep()
+        say(if (x == null) s.title() else x.str("name") + ". " + when {
+            x.has("seconds") -> x.str("seconds")+" Sekunden"
+            else -> stepLabel(x)
+        })
+    }
+
+    private fun notice(s: JSONObject): Notification {
+        val paused = s.optBoolean("paused")
+        val cmd = if (paused) "resume" else "pause"
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val intent = PendingIntent.getService(this,if(paused) 2 else 1,
+            Intent(this,TrainingService::class.java).setAction(cmd),flags)
+        val x = s.currentStep()
+        val left = if(x?.has("seconds")==true) " · noch " + clock((x.optLong("seconds")-s.phaseTime()).coerceAtLeast(0)) else ""
+        return Notification.Builder(this,"active").setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle((if(paused) "Pausiert · " else "")+(x?.str("name") ?: s.title())+left)
+            .setContentText(clock(s.optLong("elapsed"))+" · "+s.distance())
+            .setOnlyAlertOnce(true).setOngoing(true)
+            .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags))
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,if(paused)"Fortsetzen" else "Pause",intent).build()).build()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun begin(s: JSONObject) {
+        current = s
+        anchor = SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
+        val gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED &&
+            (s.str("sport") in listOf("Radfahren","Laufen","Wandern") || s.steps().any { it.str("sport") in listOf("Radfahren","Laufen") })
+        val type = if(gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else if(Build.VERSION.SDK_INT>=34)
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        startForeground(23,notice(s),type)
+        if(gps) runCatching { location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,this) }
+        s.put("gpsEnabled",gps)
+        if(ready) announce(s)
+        publish(s,true)
+        worker.launch {
+            while(isActive && !closing) {
+                delay(500)
+                if(!s.optBoolean("paused") && !closing) tick(s)
+            }
+        }
+    }
+
+    private fun tick(s: JSONObject) {
+        val sec = (SystemClock.elapsedRealtime()-anchor)/1000
+        if(sec <= s.optLong("elapsed")) return
+        s.put("elapsed",sec)
+        val x = s.currentStep()
+        val meters = s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0)
+        if(x!=null && (s.phaseTime()>=x.optLong("seconds",Long.MAX_VALUE) || meters>=x.optDouble("meters",Double.MAX_VALUE))) {
+            advance(s)
+            if(closing || s.optBoolean("paused")) return
+        }
+        val source = s.getJSONObject("source")
+        for(key in listOf("drink","food")) {
+            val interval = source.optLong(key)*60
+            if(interval>0 && sec/interval>s.optLong(key)) {
+                say(if(key=="drink") "Zeit zum Trinken" else "Denk an deine Verpflegung")
+                s.put(key,sec/interval)
+            }
+        }
+        if(!s.optBoolean("turned") && source.str("route")=="Hin und zurück" &&
+            turnDue(s.optDouble("meters",0.0),sec,s.steps(),s.optInt("index"),s.phaseTime(),meters)) {
+            s.put("turned",true)
+            say("Jetzt umdrehen")
+        }
+        publish(s)
+    }
+
+    private fun publish(s: JSONObject, force: Boolean=false) {
+        live.value = s.copyJson()
+        notifications.notify(23,notice(s))
+        if(force || s.optLong("elapsed")>=nextWrite) {
+            nextWrite=s.optLong("elapsed")+5
+            val row=Entry("active",s.toString())
+            val before=lastSave
+            lastSave=training().scope.launch { before?.join(); training().journal.save(row) }
+        }
+    }
+
+    private fun advance(s: JSONObject) {
+        if(s.currentStep()==null || s.optBoolean("paused")) return
+        s.finishPhase()
+        if(s.currentStep()==null) {
+            s.put("paused",true).put("complete",true)
+            say("Alle Abschnitte abgeschlossen")
+        } else announce(s)
+        publish(s,true)
+    }
+
+    override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
+        if(closing) return START_NOT_STICKY
+        if (i?.action=="start" && current==null) {
+            begin(JSONObject(i.getStringExtra("value")!!))
+            return START_NOT_STICKY
+        }
+        val s=current ?: run { stopSelf(); return START_NOT_STICKY }
+        val x=s.currentStep()
+        when(i?.action) {
+            "pause" -> { s.put("paused",true); previous=null; voice?.stop(); release() }
+            "resume" -> if(s.optBoolean("paused") && !s.optBoolean("complete")) {
+                anchor=SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
+                s.put("paused",false); say("Weiter")
+            }
+            "next" -> advance(s)
+            "swap" -> if(x!=null) x.put("name",i.getStringExtra("value"))
+            "adjust" -> s.steps().take(s.optInt("index")).lastOrNull { it.has("actualReps") }?.let {
+                it.put("actualReps",(it.optInt("actualReps")+i.getStringExtra("value")!!.toInt()).coerceAtLeast(0))
+            }
+            "end" -> {
+                closing=true
+                if(x!=null) x.put("actual",s.phaseTime())
+                s.put("ended",System.currentTimeMillis())
+                val key = "log:"+s.str("id")
+                training().scope.launch {
+                    lastSave?.join()
+                    training().db.withTransaction {
+                        training().journal.save(Entry(key,s.toString()))
+                        training().journal.remove("active")
+                    }
+                    finished.value=key
+                    live.value=null
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                return START_NOT_STICKY
+            }
+        }
+        publish(s,true)
+        return START_NOT_STICKY
+    }
+
+    override fun onLocationChanged(p: Location) {
+        val s=current ?: return
+        if(closing || s.optBoolean("paused")) return
+        val point=Point(s.str("id"),p.time,p.latitude,p.longitude,p.altitude.takeIf {p.hasAltitude()},p.accuracy,p.speed.takeIf {p.hasSpeed()})
+        training().scope.launch { training().journal.track(point) }
+        if(p.accuracy>35) return
+        previous?.let { old ->
+            val dist=p.distanceTo(old)
+            if(dist>=maxOf(3f,p.accuracy/2) && p.time>old.time) {
+                if(dist/(p.time-old.time)*1000 < 35) s.put("meters",s.optDouble("meters",0.0)+dist)
+                previous=p
+            }
+        } ?: run { previous=p }
+        s.put("gps",true)
+    }
+
+    override fun onDestroy() {
+        worker.cancel()
+        location.removeUpdates(this)
+        voice?.shutdown()
+        release()
+        live.value=null
+        super.onDestroy()
+    }
+    override fun onBind(intent: Intent?) = null
+}

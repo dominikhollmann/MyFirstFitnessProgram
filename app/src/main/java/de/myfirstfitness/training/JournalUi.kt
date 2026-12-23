@@ -1,0 +1,189 @@
+package de.myfirstfitness.training
+
+import android.content.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable fun Score(label:String,value:Int,update:(Int)->Unit) {
+    Text(label+"  ·  "+if(value<0)"offen" else "$value / 10")
+    Slider(value.coerceAtLeast(0).toFloat(),{update((it+.5f).toInt())},valueRange=0f..10f,steps=9)
+    if(value<0) TextButton(onClick={update(0)}) {Text("0 bestätigen")}
+}
+
+@Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:()->Unit) {
+    var effort by rememberSaveable {mutableIntStateOf(s.optInt("effort",-1))}
+    var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",-1))}
+    var note by rememberSaveable {mutableStateOf(s.str("note"))}
+    var planId by rememberSaveable {mutableStateOf(s.str("planId"))}
+    Head(s.title())
+    Note(s.str("date")+" · "+clock(s.optLong("elapsed"))+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
+    if(s.steps().isNotEmpty()) Block { s.steps().filter { it.has("actual") }.forEach {
+        Text(it.str("name")+" · "+if(it.has("actualReps")) it.str("actualReps")+" ×" else clock(it.optLong("actual")))
+    } }
+    Block {
+        Score("Anstrengung",effort){effort=it}
+        Score("Kniebeschwerden",knees){knees=it}
+        OutlinedTextField(note,{note=it},label={Text("Notiz")},modifier=Modifier.fillMaxWidth())
+    }
+    Block {
+        Head("Zuordnung")
+        TextButton(onClick={planId=""}) {Text(if(planId.isEmpty())"✓ Alltag" else "Alltag")}
+        db.plan().onDay(LocalDate.parse(s.str("date"))).filter {
+            val existing=db.forSession(it.str("id"))
+            existing==null || existing.str("id")==s.str("id")
+        }.forEach { p ->
+            TextButton(onClick={planId=p.str("id")}) {Text((if(planId==p.str("id"))"✓ " else "")+p.str("time")+" · "+p.title())}
+        }
+    }
+    Primary("Speichern") {
+        app.put("log:"+s.str("id"),s.copyJson().put("effort",effort.takeIf {it>=0})
+            .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId))
+        close()
+    }
+}
+
+@Composable fun Manual(db:Data,app:TrainingApp,day:String,id:String,close:()->Unit) {
+    val plan=db.plan().items("sessions").find { it.str("id")==id }
+    var sport by rememberSaveable {mutableStateOf(plan?.str("sport") ?: "Laufen")}
+    var date by rememberSaveable {mutableStateOf(day)}
+    var minutes by rememberSaveable {mutableStateOf("")}
+    var km by rememberSaveable {mutableStateOf("")}
+    var effort by rememberSaveable {mutableIntStateOf(-1)}
+    var knees by rememberSaveable {mutableIntStateOf(-1)}
+    var error by remember {mutableStateOf(false)}
+    Head("Einheit nachtragen")
+    Block {
+        if(plan==null) Row(Modifier.horizontalScroll(rememberScrollState())) {
+            sports.forEach { n -> FilterChip(sport==n,{sport=n},{Text(n)},Modifier.padding(end=5.dp)) }
+        } else Text(plan.title())
+        OutlinedTextField(date,{date=it},label={Text("Datum JJJJ-MM-TT")},enabled=plan==null)
+        OutlinedTextField(minutes,{minutes=it},label={Text("Dauer in Minuten")})
+        OutlinedTextField(km,{km=it},label={Text("Kilometer (optional)")})
+        Score("Anstrengung",effort){effort=it}
+        Score("Kniebeschwerden",knees){knees=it}
+    }
+    if(error) Text("Bitte Datum, Dauer und Strecke prüfen.")
+    Primary("Speichern") {
+        val duration=minutes.toLongOrNull()
+        val distance=km.replace(',','.').toDoubleOrNull()
+        val d=runCatching { LocalDate.parse(date) }.getOrNull()
+        if(d==null || d>LocalDate.now() || duration==null || duration !in 1..1440 ||
+            (km.isNotBlank() && (distance==null || distance !in 0.0..2000.0))) error=true
+        else {
+            val log=newLog(plan ?: JSONObject().put("sport",sport),d)
+                .put("elapsed",duration*60).put("meters",distance?.times(1000))
+                .put("effort",effort.takeIf {it>=0}).put("knees",knees.takeIf {it>=0}).put("manual",true)
+            app.put("log:"+log.str("id"),log)
+            close()
+        }
+    }
+}
+
+@Composable fun Morning(db:Data,app:TrainingApp,today:LocalDate,manual:(String)->Unit) {
+    val yesterday=today.minusDays(1)
+    val key="check:$today"
+    val check=db[key] ?: JSONObject()
+    val sessions=db.plan().onDay(today)
+    Head("Morgenbericht")
+    Note(today.format(fullDate))
+    Block {
+        if(sessions.isEmpty()) Text("Heute ist kein Training geplant.")
+        sessions.forEach { Text(it.str("time")+" · "+it.title()) }
+        val packing=buildSet {
+            for(s in sessions) {
+                if(s.has("food")) add("Verpflegung")
+                if(s.has("drink")) add("Trinkflasche")
+                (s.steps().map { it.str("sport") }+s.str("sport")).forEach {
+                    when(it) {
+                        "Radfahren" -> add("Helm und Radlicht")
+                        "Laufen" -> add("Laufschuhe")
+                        "Schwimmen" -> add("Schwimmbrille und Handtuch")
+                        "Krafttraining" -> if(s.steps().any { x-> x.str("name").contains("Band") }) add("Theraband")
+                    }
+                }
+            }
+        }
+        if(packing.isNotEmpty()) { Head("Packliste");packing.forEach { Text("• $it") } }
+    }
+    db.plan().onDay(yesterday).filter { db.forSession(it.str("id"))==null && !db.containsKey("skip:"+it.str("id")) }.forEach { s ->
+        Block {
+            Text("Gestern · "+s.title()+" – hast du trainiert?")
+            TextButton(onClick={manual(s.str("id"))}) { Text("Ja, nachtragen") }
+            TextButton(onClick={
+                val log=newLog(s,yesterday).put("pending",true).put("elapsed",null).put("meters",null)
+                app.put("log:"+log.str("id"),log)
+            }) {Text("Ja, auf Messwerte warten")}
+            TextButton(onClick={app.put("skip:"+s.str("id"),s)}) { Text("Ausgefallen") }
+        }
+    }
+    db.logs().filter { it.str("date")==yesterday.toString() && it.containsRun() }.forEach { log ->
+        key(log.str("id")) {
+            var knee by rememberSaveable { mutableIntStateOf(log.optInt("nextKnee",-1)) }
+            Block {
+                Score("Knie nach "+log.title(),knee){knee=it}
+                if(knee>=0) TextButton(onClick={app.put("log:"+log.str("id"),log.copyJson().put("nextKnee",knee))}) {Text("Rückmeldung speichern")}
+            }
+        }
+    }
+    Block {
+        Head("Wie fühlst du dich?")
+        val values=remember { mutableStateMapOf<String,Int>() }
+        listOf("Müdigkeit","Muskelkater","Motivation","Beschwerden").forEach { name ->
+            Score(name,values[name] ?: check.optInt(name,-1)) {values[name]=it}
+        }
+        Primary(if(db.containsKey(key))"Tagescheck aktualisieren" else "Tagescheck speichern") {
+            val c=check.copyJson()
+            values.forEach { (k,v)->c.put(k,v) }
+            app.put(key,c)
+        }
+    }
+}
+
+@Composable fun Stats(db:Data,open:(String)->Unit) {
+    var mode by rememberSaveable {mutableIntStateOf(0)}
+    val logs=db.logs().filter { mode==0 || it.isTraining()==(mode==1) }
+    Head("Statistik")
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        listOf("Gesamt","Training","Alltag").forEachIndexed { index,name ->
+            FilterChip(mode==index,{mode=index},{Text(name)})
+        }
+    }
+    val start=LocalDate.now().minusDays(6)
+    val week=logs.filter { it.str("date")>=start.toString() }
+    Block {
+        Head("Letzte 7 Tage")
+        val times=(0..6).map { i->week.filter { it.str("date")==start.plusDays(i.toLong()).toString() }.sumOf {it.optLong("elapsed")} }
+        Text((times.sum()/60).toString()+" min · %.1f km".format(week.sumOf { it.optDouble("meters",0.0) }/1000))
+        times.forEachIndexed { i,t ->
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(start.plusDays(i.toLong()).format(DateTimeFormatter.ofPattern("EE",Locale.GERMAN)),Modifier.width(38.dp))
+                LinearProgressIndicator(progress={t.toFloat()/times.max().coerceAtLeast(1)},modifier=Modifier.weight(1f))
+                Text("  "+(t/60)+" min",fontSize=13.sp)
+            }
+        }
+    }
+    Head("Verlauf")
+    if(logs.isEmpty()) Note("Noch keine passenden Aktivitäten.")
+    logs.forEach { s -> Block { SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else clock(s.optLong("elapsed"))) {open("log:"+s.str("id"))} } }
+}

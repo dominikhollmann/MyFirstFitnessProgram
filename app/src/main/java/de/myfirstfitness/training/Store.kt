@@ -1,0 +1,102 @@
+package de.myfirstfitness.training
+
+import android.app.Application
+import android.content.Context
+import androidx.room.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.util.UUID
+
+@Entity
+data class Entry(@PrimaryKey val key: String, val data: String)
+
+@Entity(primaryKeys = ["session","stamp"])
+data class Point(val session: String, val stamp: Long, val latitude: Double, val longitude: Double,
+                 val altitude: Double?, val accuracy: Float, val speed: Float?)
+
+@Dao
+interface Journal {
+    @Query("SELECT * FROM Entry") fun observe(): Flow<List<Entry>>
+    @Query("SELECT * FROM Entry") suspend fun all(): List<Entry>
+    @Query("SELECT data FROM Entry WHERE `key`=:key") suspend fun get(key: String): String?
+    @Upsert suspend fun save(entry: Entry)
+    @Query("DELETE FROM Entry WHERE `key`=:key") suspend fun remove(key: String)
+    @Upsert suspend fun track(point: Point)
+    @Query("SELECT * FROM Point ORDER BY stamp") suspend fun points(): List<Point>
+    @Query("SELECT * FROM Point WHERE session=:id ORDER BY stamp") suspend fun route(id: String): List<Point>
+}
+
+@Database(entities = [Entry::class, Point::class], version = 1)
+abstract class TrainingDb : RoomDatabase() {
+    abstract fun journal(): Journal
+}
+
+class TrainingApp : Application() {
+    val db by lazy { Room.databaseBuilder(this, TrainingDb::class.java, "training.db").build() }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val journal get() = db.journal()
+    val data by lazy { journal.observe().map { it.associate { e -> e.key to JSONObject(e.data) } }
+        .flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, emptyMap()) }
+
+    fun put(key: String, value: JSONObject) {
+        val record = Entry(key, value.toString())
+        scope.launch { journal.save(record) }
+    }
+
+    suspend fun accept(raw: String) {
+        db.withTransaction {
+            val current = JSONObject(journal.get("plan") ?: "{}")
+            val new = readPlan(raw, current)
+            val id = "version:" + new.str("proposalId")
+            require(journal.get(id) == null) { "Bekannter Planstand" }
+            journal.save(Entry(id, new.toString()))
+            journal.save(Entry("plan", new.toString()))
+        }
+    }
+}
+
+typealias Data = Map<String, JSONObject>
+fun Context.training() = applicationContext as TrainingApp
+fun Data.plan() = get("plan") ?: JSONObject()
+fun Data.logs() = filterKeys { it.startsWith("log:") }.values.sortedByDescending { it.optLong("started") }
+fun Data.summary(raw: Boolean = false): JSONObject {
+    val out = JSONObject().put("schemaVersion",1).put("basePlanId",plan().optString("proposalId","initial"))
+        .put("plan",plan()).put("preferences",get("profile"))
+    val history = logs().map { l ->
+        val s = l.copyJson()
+        if (!raw) {
+            s.remove("gps")
+            s.remove("targetLat")
+            s.remove("targetLon")
+            s.remove("source")
+            s.remove("steps")
+        }
+        s
+    }
+    return out.put("activities",JSONArray(history)).put("checks",JSONObject(filterKeys { it.startsWith("check:") }))
+}
+
+fun newLog(s: JSONObject, day: LocalDate = LocalDate.now()): JSONObject =
+    JSONObject().put("id",UUID.randomUUID().toString()).put("date",day.toString())
+        .put("started",System.currentTimeMillis()).put("sport",s.str("sport"))
+        .put("title",s.title()).put("planId",s.str("id")).put("source",s)
+        .put("steps",s.optJSONArray("steps") ?: JSONArray()).put("elapsed",0)
+        .put("index",0).put("segmentStart",0).put("meters",0.0).put("paused",false)
+
+fun Data.forSession(id: String) = logs().find { it.str("planId") == id && id.isNotBlank() }
+fun JSONObject.currentStep() = steps().getOrNull(optInt("index"))
+fun JSONObject.phaseTime() = optLong("elapsed") - optLong("segmentStart")
+fun JSONObject.distance() = "%.2f km".format(optDouble("meters",0.0)/1000)
+fun JSONObject.containsRun() = str("sport") == "Laufen" || steps().any { it.str("sport") == "Laufen" }
+
+fun JSONObject.finishPhase() {
+    val x = currentStep() ?: return
+    x.put("actual",phaseTime()).put("actualMeters",optDouble("meters",0.0)-optDouble("startMeters",0.0))
+    if (x.has("reps")) x.put("actualReps",x.optInt("reps"))
+    put("index",optInt("index")+1)
+    put("segmentStart",optLong("elapsed"))
+    put("startMeters",optDouble("meters",0.0))
+}

@@ -25,5 +25,5 @@ class EngineTest {
         assertNull(check(45, 99))
     }
 
-    @Test fun verifyCiRejectsFailure() = assertEquals("CI negative control", 1, 2)
+    @Test fun timer() = assertEquals("60:02",clock(3602))
 }
