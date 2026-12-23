@@ -33,6 +33,7 @@ import androidx.work.*
 import java.util.concurrent.TimeUnit
 
 fun reminderTimes(s:JSONObject):List<LocalDateTime> {
+    if(s.str("time").isBlank()) return emptyList()
     val time=LocalDateTime.parse(s.str("date")+"T"+s.str("time"))
     val first=time.minusMinutes(s.optLong("remind",0))
     val end=s.str("until").takeIf { it.isNotBlank() }?.let { time.with(LocalTime.parse(it)) }
@@ -76,7 +77,7 @@ class ReminderWorker(private val ctx:Context, params:WorkerParameters):Coroutine
             schedule(ctx,plan,prefs)
             if(prefs.str(expected.dayOfWeek.name)!=expected.toLocalTime().toString() || now.toLocalDate()!=expected.toLocalDate() || db["check:"+now.toLocalDate()]!=null) return Result.success()
             heading="Morgenbericht · Tagescheck"
-            body=plan.onDay(now.toLocalDate()).joinToString(" · ") { it.str("time")+" "+it.title() }.ifEmpty { "Heute ist kein Training geplant" }
+            body=plan.onDay(now.toLocalDate()).joinToString(" · ") { it.slot()+" "+it.title() }.ifEmpty { "Heute ist kein Training geplant" }
         } else {
             if(plan.str("proposalId")!=inputData.getString("base") || db.forSession(key)!=null || db["skip:$key"]!=null || db["active"]?.str("planId")==key) return Result.success()
             val s=plan.items("sessions").find { it.str("id")==key } ?: return Result.success()
@@ -113,13 +114,17 @@ class ReminderWorker(private val ctx:Context, params:WorkerParameters):Coroutine
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(d.getDisplayName(java.time.format.TextStyle.FULL,Locale.GERMAN),Modifier.weight(1f))
                     val time=prefs.str(d.name)
-                    TextButton(onClick={
-                        val initial=LocalTime.parse(time.ifBlank { "07:00" })
+                    fun pickTime() {
+                        val initial=LocalTime.parse(time.ifBlank { prefs.optString("last_"+d.name,"07:00") })
                         android.app.TimePickerDialog(context,{ _,h,m ->
                             app.put("reminders",prefs.copyJson().put(d.name,LocalTime.of(h,m).toString()))
                         },initial.hour,initial.minute,true).show()
-                    }) {Text(time.ifBlank {"Aus"})}
-                    if(time.isNotBlank()) TextButton(onClick={app.put("reminders",prefs.copyJson().apply { remove(d.name) })}) { Text("Aus") }
+                    }
+                    if(time.isNotBlank()) TextButton(onClick={pickTime()}) { Text(time) }
+                    Switch(checked=time.isNotBlank(),onCheckedChange={ enabled ->
+                        if(enabled) pickTime()
+                        else app.put("reminders",prefs.copyJson().put("last_"+d.name,time).apply { remove(d.name) })
+                    })
                 }
             }
         }

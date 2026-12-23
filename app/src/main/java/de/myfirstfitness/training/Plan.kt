@@ -34,8 +34,8 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
     val p = JSONObject(raw)
     require(p.getInt("schemaVersion") == 1) { "Unbekanntes Format" }
     val base = current.optString("proposalId", "initial")
-    require(p.id("basePlanId") == base) { "Veralteter Plan – bitte neu erstellen" }
-    require(p.id("proposalId") != base) { "Bereits übernommen" }
+    require(p.id("proposalId") != base) { "Dieser Trainingsplan ist bereits aktiv." }
+    require(p.id("basePlanId") == base) { "Dein Plan hat sich geändert. Exportiere den aktuellen Stand und lass ChatGPT den Vorschlag aktualisieren." }
     val config = if (p.has("config")) p.getJSONObject("config") else JSONObject()
     val goal = if (config.has("goal")) config.opt("goal") else current.opt("goal")
     p.remove("goal")
@@ -50,9 +50,10 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
     for (s in sessions) {
         require(ids.add(s.id("id"))) { "Doppelte Einheit" }
         LocalDate.parse(s.getString("date"))
-        val time = LocalTime.parse(s.getString("time"))
-        require(s.str("time").length == 5)
-        if (s.has("until")) require(s.str("until").length == 5 && LocalTime.parse(s.getString("until")) > time)
+        val time = if (s.has("time")) LocalTime.parse(s.getString("time")).also { require(s.str("time").length==5) } else null
+        if (s.has("until")) require(time!=null && s.str("until").length == 5 && LocalTime.parse(s.getString("until")) > time)
+        if (s.has("remind")) require(time!=null) { "Erinnerungen mit Vorlauf benötigen eine feste Uhrzeit." }
+        s.limit("gapMinutes",0,1440)
         require(s.str("sport") in sports && s.title().length <= 100)
         require(s.optString("route", "Frei") in routes)
         s.limit("remind", 0, 1440)
@@ -71,29 +72,17 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
             require(x.has("low") == x.has("high") && x.optInt("low") <= x.optInt("high"))
         }
     }
+    validateSchedule(sessions)
     return p
 }
 
 fun JSONObject.isTraining() = str("planId").isNotEmpty()
-fun JSONObject.onDay(day: LocalDate) = items("sessions").filter { it.str("date") == day.toString() }.sortedBy { it.str("time") }
 
 fun stepLabel(x: JSONObject): String = when {
     x.has("reps") -> x.str("reps") + " Wiederholungen"
     x.has("meters") -> x.str("meters") + " Meter"
     x.has("seconds") -> clock(x.getLong("seconds")) + " min"
     else -> "Offen"
-}
-
-fun diff(old: JSONObject, new: JSONObject): List<String> {
-    val a = old.items("sessions").associateBy { it.str("id") }
-    val b = new.items("sessions").associateBy { it.str("id") }
-    fun info(s: JSONObject?) = s?.let { it.str("date") + " " + it.str("time") + " " + it.title() } ?: "–"
-    return buildList {
-        if (old.opt("goal")?.toString() != new.opt("goal")?.toString()) add("Ziel: " + (new.optJSONObject("goal")?.let { it.str("label")+" · "+it.str("date") } ?: "entfernt"))
-        for (id in a.keys + b.keys) if (a[id].toString() != b[id].toString()) {
-            add(info(a[id]) + " → " + info(b[id]))
-        }
-    }
 }
 
 fun turnDue(doneMeters: Double, active: Long, steps: List<JSONObject>, index: Int, elapsed: Long, segment: Double): Boolean {

@@ -37,7 +37,7 @@ import java.util.Locale
     Surface(color=pine,contentColor=Color.White,shape=RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(when {
-                done -> "Alle Abschnitte erledigt"
+                done -> "Alle Abschnitte abgeschlossen"
                 paused -> "Pausiert"
                 x==null -> "Freies Training"
                 else -> "Abschnitt "+(s.optInt("index")+1)+" / "+s.steps().size
@@ -56,14 +56,17 @@ import java.util.Locale
             s.steps().getOrNull(s.optInt("index")+1)?.let {Text("Danach: "+it.str("name"),color=accent)}
         }
     }
-    if(!paused && x!=null) Primary(if(x.has("reps"))"Satz bestätigen" else "Nächster Abschnitt") {cmd("next")}
+    if(x!=null) Primary(if(x.has("reps"))"Satz bestätigen" else "Nächster Abschnitt") {cmd("next")}
     val last=s.steps().take(s.optInt("index")).lastOrNull { it.has("actualReps") }
     if(last!=null) Block {
         Note("Letzter Satz · "+last.str("name"))
         Row(verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick={cmd("adjust","-1")}) {Text("− 1")}
-            Text(last.str("actualReps")+" ×",Modifier.weight(1f))
-            TextButton(onClick={cmd("adjust","1")}) {Text("+ 1")}
+            Button(onClick={cmd("adjust","-1")},enabled=last.optInt("actualReps")>0,
+                shape=RoundedCornerShape(10.dp),modifier=Modifier.heightIn(min=52.dp)) {Text("−1",fontSize=20.sp)}
+            Text(last.str("actualReps")+" ×",Modifier.weight(1f),fontSize=30.sp,
+                fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            Button(onClick={cmd("adjust","1")},shape=RoundedCornerShape(10.dp),
+                modifier=Modifier.heightIn(min=52.dp)) {Text("+1",fontSize=20.sp)}
         }
     }
     if(!done) Primary(if(paused)"Fortsetzen" else "Pause") {cmd(if(paused)"resume" else "pause")}

@@ -40,3 +40,21 @@ class PulseGuard(private val delaySeconds: Int) {
 }
 
 fun clock(seconds: Long): String = "%02d:%02d".format(seconds / 60, seconds % 60)
+
+enum class FixAction { HOLD, RESET, COUNT }
+
+fun movement(distance:Float, seconds:Double, accuracy:Float, previousAccuracy:Float, speed:Float?):FixAction {
+    if (seconds <= 0 || !distance.isFinite() || accuracy !in 0.1f..25f) return FixAction.HOLD
+    if (seconds>30 || (speed!=null && speed<0.5f)) return FixAction.RESET
+    val error=maxOf(accuracy,previousAccuracy)
+    val threshold=if(speed==null) maxOf(6f,error*1.5f) else maxOf(3f,error*0.65f)
+    if(distance<threshold || distance/seconds>35) return FixAction.HOLD
+    if(speed!=null && distance>speed*seconds*2.5+error) return FixAction.HOLD
+    return FixAction.COUNT
+}
+
+fun warning(name:String, duration:Long, remaining:Long):String? {
+    if(duration<=10 || remaining!=10L) return null
+    return if (name.contains("Pause",true) || name.contains("Erholung",true))
+        "Noch zehn Sekunden. Mach dich bereit." else "Noch zehn Sekunden."
+}

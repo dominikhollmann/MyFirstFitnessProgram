@@ -29,9 +29,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable fun Score(label:String,value:Int,update:(Int)->Unit) {
-    Text(label+"  ·  "+if(value<0)"offen" else "$value / 10")
+    Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.heightIn(min=48.dp)) {
+        Text(label,Modifier.weight(1f))
+        TextButton(onClick={update(0)}) { Text("0 setzen") }
+        Text(if(value<0) "offen" else "$value / 10",Modifier.width(68.dp))
+    }
     Slider(value.coerceAtLeast(0).toFloat(),{update((it+.5f).toInt())},valueRange=0f..10f,steps=9)
-    if(value<0) TextButton(onClick={update(0)}) {Text("0 bestätigen")}
 }
 
 @Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:()->Unit) {
@@ -39,6 +42,9 @@ import java.util.Locale
     var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",-1))}
     var note by rememberSaveable {mutableStateOf(s.str("note"))}
     var planId by rememberSaveable {mutableStateOf(s.str("planId"))}
+    val choices=db.candidates(s)
+    val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
+    var decided by rememberSaveable { mutableStateOf(false) }
     Head(s.title())
     Note(s.str("date")+" · "+clock(s.optLong("elapsed"))+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
     if(s.steps().isNotEmpty()) Block { s.steps().filter { it.has("actual") }.forEach {
@@ -50,19 +56,26 @@ import java.util.Locale
         OutlinedTextField(note,{note=it},label={Text("Notiz")},modifier=Modifier.fillMaxWidth())
     }
     Block {
-        Head("Zuordnung")
-        if(s.optBoolean("ambiguous")) Note("Mehrere Einheiten passen. Bitte wähle eine Zuordnung.")
-        TextButton(onClick={planId=""}) {Text(if(planId.isEmpty())"✓ Alltag" else "Alltag")}
-        db.plan().onDay(LocalDate.parse(s.str("date"))).filter {
-            val existing=db.forSession(it.str("id"))
-            existing==null || existing.str("id")==s.str("id")
-        }.forEach { p ->
-            TextButton(onClick={planId=p.str("id")}) {Text((if(planId==p.str("id"))"✓ " else "")+p.str("time")+" · "+p.title())}
+        Head(if(ask) "War das dein geplantes Training?" else "Zuordnung")
+        if(ask) Note(if(choices.size>1) "Mehrere Einheiten passen. Wähle eine aus." else
+            "Aufgezeichnet · "+clock(s.optLong("elapsed"))+" min · "+s.distance())
+        choices.forEach { p ->
+            val selected = planId==p.str("id")
+            val label = p.title()+" · "+p.slot()+" · "+p.targetLabel()
+            FilterChip(selected=selected,onClick={planId=p.str("id");decided=true},label={
+                Text((if(selected)"✓ " else "")+label)
+            })
+            if(selected) Note(if(p.partial(s)) "Teilweise absolviert" else "Erledigt")
         }
+        val daily=planId.isEmpty() && (!ask || decided)
+        FilterChip(selected=daily,onClick={planId="";decided=true},label={Text(if(daily)"✓ Alltag" else "Alltag")})
     }
-    Primary("Speichern") {
+    if(ask && !decided) Note("Bitte Training oder Alltag auswählen.")
+    else Primary("Speichern") {
+        val assigned=choices.find { it.str("id")==planId }
         app.put("log:"+s.str("id"),s.copyJson().put("effort",effort.takeIf {it>=0})
-            .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false))
+            .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
+            .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan")))
         close()
     }
 }
@@ -138,7 +151,10 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     ReminderOptions(app,db)
     Block {
         if(sessions.isEmpty()) Text("Heute ist kein Training geplant.")
-        sessions.forEach { Text(it.str("time")+" · "+it.title()) }
+        sessions.forEach {
+            Text(it.slot()+" · "+it.title())
+            db.timing(it).label.takeIf(String::isNotBlank)?.let { hint -> Note(hint) }
+        }
         val packing=buildSet {
             for(s in sessions) {
                 if(s.has("food")) add("Verpflegung")
@@ -171,7 +187,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
             var knee by rememberSaveable { mutableIntStateOf(log.optInt("nextKnee",-1)) }
             Block {
                 Score("Knie nach "+log.title(),knee){knee=it}
-                if(knee>=0) TextButton(onClick={app.put("log:"+log.str("id"),log.copyJson().put("nextKnee",knee))}) {Text("Rückmeldung speichern")}
+                TextButton(enabled=knee>=0,onClick={app.put("log:"+log.str("id"),log.copyJson().put("nextKnee",knee))}) {Text("Rückmeldung speichern")}
             }
         }
     }
@@ -214,5 +230,5 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     }
     Head("Verlauf")
     if(logs.isEmpty()) Note("Noch keine passenden Aktivitäten.")
-    logs.forEach { s -> Block { SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else clock(s.optLong("elapsed"))) {open("log:"+s.str("id"))} } }
+    logs.forEach { s -> Block { SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else clock(s.optLong("elapsed"))+" · "+db.status(s)) {open("log:"+s.str("id"))} } }
 }

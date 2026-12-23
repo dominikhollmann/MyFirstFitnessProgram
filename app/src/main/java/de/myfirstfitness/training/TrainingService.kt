@@ -126,6 +126,10 @@ class TrainingService : Service(), LocationListener {
             advance(s)
             if(closing || s.optBoolean("paused")) return
         }
+        s.currentStep()?.let { step ->
+            val duration=step.optLong("seconds")
+            warning(step.str("name"),duration,duration-s.phaseTime())?.let { say(it) }
+        }
         val source = s.getJSONObject("source")
         for(key in listOf("drink","food")) {
             val interval = source.optLong(key)*60
@@ -154,12 +158,12 @@ class TrainingService : Service(), LocationListener {
     }
 
     private fun advance(s: JSONObject) {
-        if(s.currentStep()==null || s.optBoolean("paused")) return
+        if(s.currentStep()==null) return
         s.finishPhase()
         if(s.currentStep()==null) {
             s.put("paused",true).put("complete",true)
             say("Alle Abschnitte abgeschlossen")
-        } else announce(s)
+        } else if (s.optBoolean("paused")) s.put("announceAfterPause",true) else announce(s)
         publish(s,true)
     }
 
@@ -175,7 +179,8 @@ class TrainingService : Service(), LocationListener {
             "pause" -> { s.put("paused",true); previous=null; voice?.stop(); release() }
             "resume" -> if(s.optBoolean("paused") && !s.optBoolean("complete")) {
                 anchor=SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
-                s.put("paused",false); say("Weiter")
+                s.put("paused",false)
+                if(s.remove("announceAfterPause")==true) announce(s) else say("Weiter")
             }
             "next" -> advance(s)
             "swap" -> if(x!=null) x.put("name",i.getStringExtra("value"))
@@ -184,16 +189,14 @@ class TrainingService : Service(), LocationListener {
             }
             "end" -> {
                 closing=true
-                if(x!=null) x.put("actual",s.phaseTime())
+                if(x!=null) x.put("actual",s.phaseTime()).put("actualMeters",s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0))
                 s.put("ended",System.currentTimeMillis())
                 val key = "log:"+s.str("id")
                 training().scope.launch {
                     lastSave?.join()
                     training().db.withTransaction {
                         val db=training().journal.all().associate { it.key to JSONObject(it.data) }
-                        val matches=db.match(s)
-                        if(matches.size==1) s.put("planId",matches.single().str("id"))
-                        if(matches.size>1) s.put("ambiguous",true)
+                        db.assign(s)
                         training().journal.save(Entry(key,s.toString()))
                         training().journal.remove("active")
                     }
@@ -214,14 +217,20 @@ class TrainingService : Service(), LocationListener {
         if(closing || s.optBoolean("paused")) return
         val point=Point(s.str("id"),p.time,p.latitude,p.longitude,p.altitude.takeIf {p.hasAltitude()},p.accuracy,p.speed.takeIf {p.hasSpeed()})
         training().scope.launch { training().journal.track(point) }
-        if(p.accuracy>35) return
-        previous?.let { old ->
+        if(!p.hasAccuracy() || p.accuracy !in 0.1f..25f || SystemClock.elapsedRealtimeNanos()-p.elapsedRealtimeNanos > 10_000_000_000L) return
+        val old=previous
+        if(old==null) previous=p else {
             val dist=p.distanceTo(old)
-            if(dist>=maxOf(3f,p.accuracy/2) && p.time>old.time) {
-                if(dist/(p.time-old.time)*1000 < 35) s.put("meters",s.optDouble("meters",0.0)+dist)
-                previous=p
+            val delta=(p.elapsedRealtimeNanos-old.elapsedRealtimeNanos)/1e9
+            when(movement(dist,delta,p.accuracy,old.accuracy,point.speed)) {
+                FixAction.COUNT -> {
+                    s.put("meters",s.optDouble("meters",0.0)+dist)
+                    previous=p
+                }
+                FixAction.RESET -> previous=p
+                FixAction.HOLD -> Unit
             }
-        } ?: run { previous=p }
+        }
         s.put("gps",true)
     }
 

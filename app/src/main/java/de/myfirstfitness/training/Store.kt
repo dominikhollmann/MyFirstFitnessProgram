@@ -51,7 +51,7 @@ class TrainingApp : Application() {
             val current = JSONObject(journal.get("plan") ?: "{}")
             val new = readPlan(raw, current)
             val id = "version:" + new.str("proposalId")
-            require(journal.get(id) == null) { "Bekannter Planstand" }
+            require(journal.get(id) == null) { "Dieser Vorschlag wurde bereits verwendet. Bitte einen neuen Vorschlag erstellen." }
             journal.save(Entry(id, new.toString()))
             journal.save(Entry("plan", new.toString()))
         }
@@ -76,34 +76,17 @@ private fun withoutLocations(value:Any):Any = when(value) {
     else -> value
 }
 
-fun Data.match(s: JSONObject): List<JSONObject> {
-    if(s.isTraining() || s.optBoolean("manual")) return emptyList()
-    val day=LocalDate.parse(s.str("date"))
-    val time=java.time.Instant.ofEpochMilli(s.getLong("started")).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-    val seconds=s.optLong("elapsed")
-    return plan().onDay(day).filter { candidate ->
-        val id=candidate.str("id")
-        val start=java.time.LocalTime.parse(candidate.str("time"))
-        val end=candidate.str("until").takeIf { it.isNotEmpty() }?.let(java.time.LocalTime::parse) ?: start
-        val expected=candidate.seconds()
-        val timed=candidate.steps().all { it.has("seconds") }
-        val distance=candidate.steps().sumOf { it.optLong("meters") }
-        val during=time.toSecondOfDay() in (start.toSecondOfDay()-3600)..(end.toSecondOfDay()+3600)
-        candidate.str("sport")==s.str("sport") && during && forSession(id)==null && !containsKey("skip:$id") &&
-            (if(timed) seconds in (expected*0.7).toLong()..(expected*1.35).toLong()
-             else distance>0 && s.optDouble("meters") in distance*0.85..distance*1.15)
-    }
-}
 fun Data.summary(raw: Boolean = false): JSONObject {
     val out = JSONObject().put("schemaVersion",1).put("basePlanId",plan().optString("proposalId","initial"))
         .put("plan",plan()).put("preferences",get("profile"))
     val history = logs().map { l ->
-        val s = l.copyJson()
+        val s = l.copyJson().put("status", status(l))
         if (!raw) {
             s.remove("gps")
             s.remove("targetLat")
             s.remove("targetLon")
             s.remove("source")
+            s.remove("assignedPlan")
         }
         s
     }
