@@ -58,6 +58,7 @@ val pine = Color(0xFF113B33)
 @Composable fun TrainingHome() {
     val ctx=LocalContext.current
     val app=ctx.training()
+    val update=rememberUpdate()
     val db by app.data.collectAsState()
     val live by TrainingService.live.collectAsState()
     val finished by TrainingService.finished.collectAsState()
@@ -143,6 +144,7 @@ val pine = Color(0xFF113B33)
                         val list=db.plan().onDay(today)
                         val next=list.firstOrNull { db.forSession(it.str("id"))==null && db["skip:"+it.str("id")]==null }
                         val old=db["active"]
+                        if (old == null && pending == null && update != null) UpdateNotice(update)
                         if(old!=null) {
                             Block {
                                 Head("Offene Aufzeichnung")

@@ -4,7 +4,7 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 
 ## Ausprobieren
 
-1. Im Reiter **Actions** einen erfolgreichen Android-Lauf öffnen. Das Artefakt **Training-debug** herunterladen und entpacken. Dies ist eine Entwicklungsversion mit lokal gespeicherten Daten. Eine Neuinstallation kann lokale Daten entfernen.
+1. [Training.apk herunterladen](https://github.com/dominikhollmann/MyFirstFitnessProgram/releases/latest/download/Training.apk) und unter Android installieren. Ältere Debug-Versionen haben eine andere Signatur. Ihre Deinstallation löscht die lokalen Daten. Der JSON-Export für ChatGPT ist keine wiederherstellbare Datensicherung.
 2. Unter **Heute → Plan und Datenaustausch** einen Beispielplan für den heutigen Tag ansehen oder einen eigenen [Plan importieren](docs/PLAN.md). Der Vorschlag wird erst nach Bestätigung aktiv.
 3. Über **Freies Training** und die Wahl einer Sportart direkt starten. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
@@ -17,7 +17,13 @@ Benötigt werden JDK 17, Android SDK Platform 36 und Build Tools 35.0.0. Android
 .\gradlew.bat testDebugUnitTest lintDebug assembleDebug
 ```
 
-Unter Linux und macOS stattdessen `./gradlew` verwenden. Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`. Für reproduzierbare lokale Updates denselben Debug-Schlüssel aufbewahren. GitHub-Runner können bei unterschiedlichen Builds verschiedene Debug-Schlüssel verwenden.
+Unter Linux und macOS stattdessen `./gradlew` verwenden. Die lokale Debug-APK liegt unter `app/build/outputs/apk/debug/app-debug.apk`. Sie nutzt einen separaten Debug-Schlüssel und prüft keine Updates.
+
+## Updates
+
+Die Release-App fragt beim Start die neueste öffentliche Version über die GitHub-API ab. GitHub sieht dabei die IP-Adresse. Trainingsdaten werden nicht übertragen. Ohne Internet bleibt die App nutzbar. Unter **Heute** erscheint bei verfügbarer Aktualisierung außerhalb einer Aufzeichnung ein Hinweis. Nach dem Antippen gegebenenfalls die Installation aus dieser Quelle erlauben und den Android-Dialog bestätigen. Die App prüft Dateigröße, SHA-256, Paketname, Versionsnummer und Signatur.
+
+Der Workflow Android verwendet seine fortlaufende Laufnummer als versionCode und als letzte Stelle der Version. Diese Nummer muss bei einem Workflowwechsel weiter steigen. Pull Requests bauen eine unsignierte Prüfdatei. Nur erfolgreiche Läufe auf main veröffentlichen Training.apk als GitHub Release. Ein manueller Start auf main erzeugt eine neue Version. Der Signierjob nutzt ausschließlich die GitHub-Umgebung android-signing mit den Secrets ANDROID_KEYSTORE (Base64-PKCS12, Alias training) und ANDROID_STORE_PASSWORD. Die Umgebung auf den Branch main beschränken. Für Updates denselben Schlüssel sichern und bei Bedarf wiederherstellen.
 
 ## Repository und Datenschutz
 

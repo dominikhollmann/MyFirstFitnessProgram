@@ -12,8 +12,9 @@ android {
         applicationId = "de.myfirstfitness.training"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        val buildNumber = providers.gradleProperty("trainingBuild").orNull?.toInt()
+        versionCode = buildNumber ?: 1
+        versionName = if (buildNumber == null) "0.2.0-dev" else "0.2.$buildNumber"
     }
     buildFeatures { compose = true }
     compileOptions {

@@ -23,8 +23,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
-      - name: Tests, Lint und Debug-APK
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --continue --stacktrace
+      - name: Tests, Lint und Release-APK
+        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease -PtrainingBuild="$GITHUB_RUN_NUMBER" --continue --stacktrace
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -32,6 +32,50 @@ jobs:
           path: app/build/reports/
       - uses: actions/upload-artifact@v7
         with:
-          name: Training-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
+          retention-days: 1
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: android-signing
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned
+      - name: Signieren und Zertifikat prüfen
+        shell: bash
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/training.p12"
+          trap 'rm -f "$key"' EXIT
+          printf %s "$KEYSTORE" | base64 --decode > "$key"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias training --ks-pass env:STORE_PASSWORD \
+            --out Training.apk app-release-unsigned.apk
+          "$tools/apksigner" verify --print-certs Training.apk > certificate.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: d3f641d39f1e34820b73ccc9f4b6d26fdcb6b07e63f733fefa9deb2e3de328e9' certificate.txt
+          "$tools/aapt" dump badging Training.apk > metadata.txt
+          grep -F "package: name='de.myfirstfitness.training' versionCode='$GITHUB_RUN_NUMBER' versionName='0.2.$GITHUB_RUN_NUMBER'" metadata.txt
+      - name: Signierte APK veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)
+          test "$head" = "$GITHUB_SHA"
+          previous=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and .prerelease == false) | .tag_name | split(".")[-1] | tonumber] | max // 0')
+          test "$GITHUB_RUN_NUMBER" -gt "$previous"
+          gh release create "v0.2.$GITHUB_RUN_NUMBER" Training.apk --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --latest --title "Training 0.2.$GITHUB_RUN_NUMBER" \
+            --notes "Signierte Android-Testversion. Zum Installieren Training.apk herunterladen."
