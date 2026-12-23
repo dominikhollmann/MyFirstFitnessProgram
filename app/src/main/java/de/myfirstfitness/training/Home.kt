@@ -172,6 +172,7 @@ val pine = Color(0xFF113B33)
                         DayList(db,today,::details) { selected=it;page="Training" }
                         Block {
                             TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
+                            TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
                             TextButton(onClick={page="Austausch"}) { Text("Plan und Datenaustausch  ›") }
                         }
                     }
@@ -181,7 +182,6 @@ val pine = Color(0xFF113B33)
                         Block { sports.filter { it!="Wechsel" }.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
                         } }
-                        TextButton(onClick={page="Nachtragen";selected=""}) { Text("Einheit nachtragen") }
                     }
                     "Kalender" -> {
                         val date=LocalDate.parse(day)
