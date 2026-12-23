@@ -86,12 +86,13 @@ class TrainingService : Service(), LocationListener {
             Intent(this,TrainingService::class.java).setAction(cmd),flags)
         val x = s.currentStep()
         val left = if(x?.has("seconds")==true) " · noch " + clock((x.optLong("seconds")-s.phaseTime()).coerceAtLeast(0)) else ""
-        return Notification.Builder(this,"active").setSmallIcon(android.R.drawable.ic_media_play)
+        val builder=Notification.Builder(this,"active").setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle((if(paused) "Pausiert · " else "")+(x?.str("name") ?: s.title())+left)
             .setContentText(clock(s.optLong("elapsed"))+" · "+s.distance())
             .setOnlyAlertOnce(true).setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags))
-            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,if(paused)"Fortsetzen" else "Pause",intent).build()).build()
+        if(!s.optBoolean("complete")) builder.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,if(paused)"Fortsetzen" else "Pause",intent).build())
+        return builder.build()
     }
 
     @SuppressLint("MissingPermission")
@@ -105,7 +106,7 @@ class TrainingService : Service(), LocationListener {
         startForeground(23,notice(s),type)
         if(gps) runCatching { location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,this) }
         s.put("gpsEnabled",gps)
-        if(ready) announce(s)
+        if(ready && !s.optBoolean("paused")) announce(s)
         publish(s,true)
         worker.launch {
             while(isActive && !closing) {
@@ -189,6 +190,10 @@ class TrainingService : Service(), LocationListener {
                 training().scope.launch {
                     lastSave?.join()
                     training().db.withTransaction {
+                        val db=training().journal.all().associate { it.key to JSONObject(it.data) }
+                        val matches=db.match(s)
+                        if(matches.size==1) s.put("planId",matches.single().str("id"))
+                        if(matches.size>1) s.put("ambiguous",true)
                         training().journal.save(Entry(key,s.toString()))
                         training().journal.remove("active")
                     }

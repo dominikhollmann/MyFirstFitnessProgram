@@ -52,7 +52,7 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
         LocalDate.parse(s.getString("date"))
         val time = LocalTime.parse(s.getString("time"))
         require(s.str("time").length == 5)
-        if (s.has("until")) require(LocalTime.parse(s.getString("until")) > time)
+        if (s.has("until")) require(s.str("until").length == 5 && LocalTime.parse(s.getString("until")) > time)
         require(s.str("sport") in sports && s.title().length <= 100)
         require(s.optString("route", "Frei") in routes)
         s.limit("remind", 0, 1440)
@@ -89,7 +89,7 @@ fun diff(old: JSONObject, new: JSONObject): List<String> {
     val b = new.items("sessions").associateBy { it.str("id") }
     fun info(s: JSONObject?) = s?.let { it.str("date") + " " + it.str("time") + " " + it.title() } ?: "–"
     return buildList {
-        if (old.opt("goal").toString() != new.opt("goal").toString()) add("Ziel: " + (new.optJSONObject("goal")?.let { it.str("label")+" · "+it.str("date") } ?: "entfernt"))
+        if (old.opt("goal")?.toString() != new.opt("goal")?.toString()) add("Ziel: " + (new.optJSONObject("goal")?.let { it.str("label")+" · "+it.str("date") } ?: "entfernt"))
         for (id in a.keys + b.keys) if (a[id].toString() != b[id].toString()) {
             add(info(a[id]) + " → " + info(b[id]))
         }

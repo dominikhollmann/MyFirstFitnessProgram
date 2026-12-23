@@ -62,6 +62,38 @@ typealias Data = Map<String, JSONObject>
 fun Context.training() = applicationContext as TrainingApp
 fun Data.plan() = get("plan") ?: JSONObject()
 fun Data.logs() = filterKeys { it.startsWith("log:") }.values.sortedByDescending { it.optLong("started") }
+private val locationFields = setOf("lat","lon","lng","latitude","longitude","targetlat","targetlon",
+    "gps","gpspoints","coordinates","location","locations","track","polyline")
+private fun withoutLocations(value:Any):Any = when(value) {
+    is JSONObject -> JSONObject().also { clean ->
+        value.keys().forEach { k ->
+            if(k.lowercase() !in locationFields) clean.put(k,withoutLocations(value.get(k)))
+        }
+    }
+    is JSONArray -> JSONArray().also { clean ->
+        for(i in 0 until value.length()) clean.put(withoutLocations(value.get(i)))
+    }
+    else -> value
+}
+
+fun Data.match(s: JSONObject): List<JSONObject> {
+    if(s.isTraining() || s.optBoolean("manual")) return emptyList()
+    val day=LocalDate.parse(s.str("date"))
+    val time=java.time.Instant.ofEpochMilli(s.getLong("started")).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+    val seconds=s.optLong("elapsed")
+    return plan().onDay(day).filter { candidate ->
+        val id=candidate.str("id")
+        val start=java.time.LocalTime.parse(candidate.str("time"))
+        val end=candidate.str("until").takeIf { it.isNotEmpty() }?.let(java.time.LocalTime::parse) ?: start
+        val expected=candidate.seconds()
+        val timed=candidate.steps().all { it.has("seconds") }
+        val distance=candidate.steps().sumOf { it.optLong("meters") }
+        val during=time.toSecondOfDay() in (start.toSecondOfDay()-3600)..(end.toSecondOfDay()+3600)
+        candidate.str("sport")==s.str("sport") && during && forSession(id)==null && !containsKey("skip:$id") &&
+            (if(timed) seconds in (expected*0.7).toLong()..(expected*1.35).toLong()
+             else distance>0 && s.optDouble("meters") in distance*0.85..distance*1.15)
+    }
+}
 fun Data.summary(raw: Boolean = false): JSONObject {
     val out = JSONObject().put("schemaVersion",1).put("basePlanId",plan().optString("proposalId","initial"))
         .put("plan",plan()).put("preferences",get("profile"))
@@ -72,11 +104,12 @@ fun Data.summary(raw: Boolean = false): JSONObject {
             s.remove("targetLat")
             s.remove("targetLon")
             s.remove("source")
-            s.remove("steps")
         }
         s
     }
-    return out.put("activities",JSONArray(history)).put("checks",JSONObject(filterKeys { it.startsWith("check:") }))
+    out.put("activities",JSONArray(history)).put("checks",JSONObject(filterKeys { it.startsWith("check:") }))
+    out.put("skipped",JSONArray(filterKeys { it.startsWith("skip:") }.values.toList()))
+    return if(raw) out else withoutLocations(out) as JSONObject
 }
 
 fun newLog(s: JSONObject, day: LocalDate = LocalDate.now()): JSONObject =

@@ -9,8 +9,15 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Color
 
 class MainActivity : ComponentActivity() {
+    val launchScreen = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        launchScreen.value = intent.action
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) launchScreen.value = intent.action
         enableEdgeToEdge()
         setContent {
             val scheme = if (isSystemInDarkTheme()) darkColorScheme(

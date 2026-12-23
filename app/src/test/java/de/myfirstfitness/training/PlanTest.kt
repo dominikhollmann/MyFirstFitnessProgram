@@ -7,6 +7,27 @@ import org.junit.Test
 import java.time.LocalDate
 
 class PlanTest {
+    @Test fun ambiguousFreeSessionNeedsConfirmation() {
+        val p=read(fixture())
+        val whenStarted=today.atTime(17,5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val log=newLog(JSONObject().put("sport","Radfahren"),today).put("elapsed",2700).put("started",whenStarted)
+        val data=mapOf("plan" to p)
+        assertEquals(1,data.match(log).size)
+        p.getJSONArray("sessions").put(p.items("sessions").first().copyJson().put("id","another"))
+        assertEquals(2,data.match(log).size)
+        log.put("elapsed",120)
+        assertTrue(data.match(log).isEmpty())
+    }
+
+    @Test fun checkCoordinatesAndPlannedNotification() {
+        val p=fixture()
+        val s=p.items("sessions").first()
+        s.put("location",JSONObject().put("latitude",50)).put("until","18:00").put("remind",10)
+        val data=mapOf("plan" to read(p))
+        assertFalse(data.summary().toString().contains("latitude"))
+        assertTrue(data.summary(true).toString().contains("latitude"))
+        assertEquals(listOf(today.atTime(16,50),today.atTime(17,45)),reminderTimes(s))
+    }
     private val today=LocalDate.of(2028,2,29)
     private fun fixture() = JSONObject(example(today,"initial"))
     private fun read(p:JSONObject) = readPlan(p.toString(),JSONObject())

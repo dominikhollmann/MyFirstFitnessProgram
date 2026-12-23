@@ -66,6 +66,16 @@ val pine = Color(0xFF113B33)
     var selected by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<JSONObject?>(null) }
     var today by remember { mutableStateOf(LocalDate.now()) }
+    val screen = (ctx as MainActivity).launchScreen
+    val launch by screen.collectAsState()
+    LaunchedEffect(launch) {
+        if(launch=="morning") page="Morgenbericht"
+        if(launch=="today") page="Heute"
+        screen.value=null
+    }
+    LaunchedEffect(db.plan().str("proposalId"),db["reminders"]?.toString(),today) {
+        withContext(Dispatchers.IO) { schedule(ctx,db.plan(),db["reminders"] ?: JSONObject()) }
+    }
     LaunchedEffect(Unit) { while(true) { today=LocalDate.now(); delay(30000) } }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         pending?.let { TrainingService.send(ctx,"start",it.toString()) }

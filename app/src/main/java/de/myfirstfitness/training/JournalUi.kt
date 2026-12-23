@@ -48,6 +48,7 @@ import java.util.Locale
     }
     Block {
         Head("Zuordnung")
+        if(s.optBoolean("ambiguous")) Note("Mehrere Einheiten passen. Bitte wähle eine Zuordnung.")
         TextButton(onClick={planId=""}) {Text(if(planId.isEmpty())"✓ Alltag" else "Alltag")}
         db.plan().onDay(LocalDate.parse(s.str("date"))).filter {
             val existing=db.forSession(it.str("id"))
@@ -58,7 +59,7 @@ import java.util.Locale
     }
     Primary("Speichern") {
         app.put("log:"+s.str("id"),s.copyJson().put("effort",effort.takeIf {it>=0})
-            .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId))
+            .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false))
         close()
     }
 }
@@ -107,6 +108,7 @@ import java.util.Locale
     val sessions=db.plan().onDay(today)
     Head("Morgenbericht")
     Note(today.format(fullDate))
+    ReminderOptions(app,db)
     Block {
         if(sessions.isEmpty()) Text("Heute ist kein Training geplant.")
         sessions.forEach { Text(it.str("time")+" · "+it.title()) }
