@@ -1,6 +1,9 @@
 package de.myfirstfitness.training
 
 import android.content.*
+import android.app.DatePickerDialog
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,12 +67,17 @@ import java.util.Locale
     }
 }
 
+internal val minuteInput = Regex("[0-9]*")
+internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
+
 @Composable fun Manual(db:Data,app:TrainingApp,day:String,id:String,close:()->Unit) {
+    val context = LocalContext.current
     val plan=db.plan().items("sessions").find { it.str("id")==id }
     var sport by rememberSaveable {mutableStateOf(plan?.str("sport") ?: "Laufen")}
     var date by rememberSaveable {mutableStateOf(day)}
     var minutes by rememberSaveable {mutableStateOf("")}
     var km by rememberSaveable {mutableStateOf("")}
+    var note by rememberSaveable {mutableStateOf("")}
     var effort by rememberSaveable {mutableIntStateOf(-1)}
     var knees by rememberSaveable {mutableIntStateOf(-1)}
     var error by remember {mutableStateOf(false)}
@@ -78,11 +86,29 @@ import java.util.Locale
         if(plan==null) Row(Modifier.horizontalScroll(rememberScrollState())) {
             sports.forEach { n -> FilterChip(sport==n,{sport=n},{Text(n)},Modifier.padding(end=5.dp)) }
         } else Text(plan.title())
-        OutlinedTextField(date,{date=it},label={Text("Datum JJJJ-MM-TT")},enabled=plan==null)
-        OutlinedTextField(minutes,{minutes=it},label={Text("Dauer in Minuten")})
-        OutlinedTextField(km,{km=it},label={Text("Kilometer (optional)")})
+        val selected = LocalDate.parse(date)
+        val dateLabel = selected.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        if (plan != null) Text("Datum · $dateLabel")
+        else OutlinedButton(onClick = {
+            DatePickerDialog(context, { _, year, month, dayOfMonth ->
+                date = LocalDate.of(year, month + 1, dayOfMonth).toString()
+            }, selected.year, selected.monthValue - 1, selected.dayOfMonth).apply {
+                datePicker.maxDate = System.currentTimeMillis()
+            }.show()
+        }) {
+            Icon(Icons.Rounded.DateRange, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Datum · $dateLabel")
+        }
+        OutlinedTextField(minutes,{if (minuteInput.matches(it)) minutes=it},
+            label={Text("Dauer in Minuten")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+        OutlinedTextField(km,{if (distanceInput.matches(it)) km=it},
+            label={Text("Kilometer (optional)")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
         Score("Anstrengung",effort){effort=it}
         Score("Kniebeschwerden",knees){knees=it}
+        OutlinedTextField(note,{note=it},label={Text("Notiz (optional)")},modifier=Modifier.fillMaxWidth())
     }
     if(error) Text("Bitte Datum, Dauer und Strecke prüfen.")
     Primary("Speichern") {
@@ -95,6 +121,7 @@ import java.util.Locale
             val log=newLog(plan ?: JSONObject().put("sport",sport),d)
                 .put("elapsed",duration*60).put("meters",distance?.times(1000))
                 .put("effort",effort.takeIf {it>=0}).put("knees",knees.takeIf {it>=0}).put("manual",true)
+                .put("note",note)
             app.put("log:"+log.str("id"),log)
             close()
         }

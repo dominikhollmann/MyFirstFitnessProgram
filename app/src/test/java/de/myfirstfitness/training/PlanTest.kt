@@ -7,6 +7,20 @@ import org.junit.Test
 import java.time.LocalDate
 
 class PlanTest {
+    @Test fun manualInputAllowsOnlyWholeMinutesAndDecimalDistances() {
+        listOf("", "30", "120").forEach { assertTrue(minuteInput.matches(it)) }
+        listOf("-5", "1.5", "2,5", "30 min").forEach { assertFalse(minuteInput.matches(it)) }
+        listOf("", "4", "4,", "4,5", "4.5").forEach { assertTrue(distanceInput.matches(it)) }
+        listOf("-1", "4,5.1", "1e2", "4 km").forEach { assertFalse(distanceInput.matches(it)) }
+    }
+
+    @Test fun manualNoteSurvivesSummaryWithoutLocations() {
+        val log = newLog(JSONObject().put("sport","Wandern"), today)
+            .put("manual",true).put("note","Testnotiz")
+        val exported = mapOf("log:test" to log).summary().items("activities").single()
+        assertEquals("Testnotiz",exported.getString("note"))
+    }
+
     @Test fun ambiguousFreeSessionNeedsConfirmation() {
         val p=read(fixture())
         val whenStarted=today.atTime(17,5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()

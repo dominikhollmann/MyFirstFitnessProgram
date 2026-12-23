@@ -58,6 +58,7 @@ val pine = Color(0xFF113B33)
 @Composable fun TrainingHome() {
     val ctx=LocalContext.current
     val app=ctx.training()
+    val update=rememberUpdate()
     val db by app.data.collectAsState()
     val live by TrainingService.live.collectAsState()
     val finished by TrainingService.finished.collectAsState()
@@ -143,6 +144,7 @@ val pine = Color(0xFF113B33)
                         val list=db.plan().onDay(today)
                         val next=list.firstOrNull { db.forSession(it.str("id"))==null && db["skip:"+it.str("id")]==null }
                         val old=db["active"]
+                        if (old == null && pending == null && update != null) UpdateNotice(update)
                         if(old!=null) {
                             Block {
                                 Head("Offene Aufzeichnung")
@@ -172,6 +174,7 @@ val pine = Color(0xFF113B33)
                         DayList(db,today,::details) { selected=it;page="Training" }
                         Block {
                             TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
+                            TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
                             TextButton(onClick={page="Austausch"}) { Text("Plan und Datenaustausch  ›") }
                         }
                     }
@@ -181,7 +184,6 @@ val pine = Color(0xFF113B33)
                         Block { sports.filter { it!="Wechsel" }.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
                         } }
-                        TextButton(onClick={page="Nachtragen";selected=""}) { Text("Einheit nachtragen") }
                     }
                     "Kalender" -> {
                         val date=LocalDate.parse(day)
