@@ -82,7 +82,12 @@ val pine = Color(0xFF113B33)
         pending?.let { TrainingService.send(ctx,"start",it.toString()) }
         pending=null
     }
-    fun begin(session: JSONObject) {
+    var early by remember { mutableStateOf<JSONObject?>(null) }
+    fun begin(session: JSONObject, confirmed:Boolean=false) {
+        if (!confirmed && !session.has("started") && db.timing(session).waitRecommended) {
+            early=session
+            return
+        }
         if(pending!=null || TrainingService.live.value!=null) return
         val s=if(session.has("started")) session else newLog(session)
         val active=db["active"]
@@ -99,6 +104,12 @@ val pine = Color(0xFF113B33)
             requested.add(android.Manifest.permission.ACCESS_FINE_LOCATION)
         }
         permissions.launch(requested.toTypedArray())
+    }
+    early?.let { session ->
+        AlertDialog(onDismissRequest={early=null},title={Text("Schon starten?")},
+            text={Text(db.timing(session).label)},
+            confirmButton={TextButton(onClick={early=null;begin(session,true)}) {Text("Trotzdem starten")}},
+            dismissButton={TextButton(onClick={early=null}) {Text("Zurück")}})
     }
     LaunchedEffect(finished,db) {
         finished?.let { if(db.containsKey(it)) {
@@ -142,7 +153,8 @@ val pine = Color(0xFF113B33)
                             IconButton(onClick={page="Austausch"}) { Icon(Icons.Rounded.Sync,"Plan und Datenaustausch") }
                         }
                         val list=db.plan().onDay(today)
-                        val next=list.firstOrNull { db.forSession(it.str("id"))==null && db["skip:"+it.str("id")]==null }
+                        val open=list.filter { db.forSession(it.str("id"))==null && db["skip:"+it.str("id")]==null }
+                        val next=open.firstOrNull { !db.timing(it).waitRecommended } ?: open.firstOrNull()
                         val old=db["active"]
                         if (old == null && pending == null && update != null) UpdateNotice(update)
                         if(old!=null) {
@@ -155,13 +167,14 @@ val pine = Color(0xFF113B33)
                             Surface(color=pine,contentColor=Color.White,shape=RoundedCornerShape(10.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(19.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                                     Row(verticalAlignment=Alignment.CenterVertically) {
-                                        Text(if(next!=null)"ALS NÄCHSTES  ·  "+next.str("time") else "DEIN TAG",
+                                        Text(if(next!=null)"ALS NÄCHSTES  ·  "+next.slot() else "DEIN TAG",
                                             Modifier.weight(1f),fontSize=12.sp,color=accent,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
                                         Icon(if(next==null) Icons.Rounded.Bolt else symbols[sports.indexOf(next.str("sport")).coerceAtLeast(0)],null,Modifier.size(33.dp),tint=accent)
                                     }
-                                    Text(next?.title() ?: if(list.isEmpty())"Kein Training geplant" else "Tagesplan erledigt",
+                                    Text(next?.title() ?: if(list.isEmpty())"Kein Training geplant" else "Keine offenen Einheiten",
                                         fontWeight=FontWeight.Bold,fontSize=25.sp)
                                     if(next!=null) Text(next.str("sport")+" · "+next.steps().size+" Abschnitte")
+                                    if(next!=null) db.timing(next).label.takeIf(String::isNotBlank)?.let { Text(it,color=accent) }
                                     Button(onClick={if(next==null)page="Frei" else begin(next)},Modifier.fillMaxWidth().heightIn(min=50.dp),
                                         colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=pine),shape=RoundedCornerShape(12.dp)) {
                                         Icon(Icons.Rounded.PlayArrow,null);Text(if(next==null)"Freies Training" else "Training starten")
@@ -214,7 +227,8 @@ val pine = Color(0xFF113B33)
                     }
                     "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { s ->
                         Head(s.title())
-                        Note(s.str("date")+" · "+s.str("time")+" · "+s.str("sport"))
+                        Note(s.dayLabel()+" · "+s.slot()+" · "+s.str("sport"))
+                        db.timing(s).label.takeIf(String::isNotBlank)?.let { Note(it) }
                         Block { s.steps().forEach { x ->
                             Text(x.str("name")+" · "+stepLabel(x))
                             if(x.has("low")) Note("Zielpuls "+x.str("low")+"–"+x.str("high"))
@@ -242,11 +256,11 @@ val pine = Color(0xFF113B33)
         sessions.forEach { s ->
             val activity=db.forSession(s.str("id"))
             val status=when {
-                activity!=null -> "✓ Erledigt"
+                activity!=null -> db.status(activity)
                 db.containsKey("skip:"+s.str("id")) -> "Ausgefallen"
                 else -> "Geplant"
             }
-            SportRow(s.str("sport"),s.title(),s.str("time")+" · "+status) { details(s) }
+            SportRow(s.str("sport"),s.title(),listOf(s.slot(),status,if(activity==null)db.timing(s).label else "").filter(String::isNotBlank).joinToString(" · ")) { details(s) }
         }
         logs.forEach { s -> SportRow(s.str("sport"),s.title(),"✓ "+clock(s.optLong("elapsed"))) {log("log:"+s.str("id"))} }
     }

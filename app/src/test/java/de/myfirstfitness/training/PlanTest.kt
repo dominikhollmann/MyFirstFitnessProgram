@@ -26,11 +26,13 @@ class PlanTest {
         val whenStarted=today.atTime(17,5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         val log=newLog(JSONObject().put("sport","Radfahren"),today).put("elapsed",2700).put("started",whenStarted)
         val data=mapOf("plan" to p)
-        assertEquals(1,data.match(log).size)
+        assertEquals(1,data.candidates(log).size)
         p.getJSONArray("sessions").put(p.items("sessions").first().copyJson().put("id","another"))
-        assertEquals(2,data.match(log).size)
+        assertEquals(2,data.candidates(log).size)
         log.put("elapsed",120)
-        assertTrue(data.match(log).isEmpty())
+        data.assign(log)
+        assertTrue(log.optBoolean("ambiguous"))
+        assertFalse(log.isTraining())
     }
 
     @Test fun checkCoordinatesAndPlannedNotification() {
