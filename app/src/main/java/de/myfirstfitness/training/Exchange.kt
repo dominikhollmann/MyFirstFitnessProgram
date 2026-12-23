@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -97,7 +98,16 @@ fun example(today:LocalDate, base:String):String = """
     }
     Head("Plan und Austausch")
 
-    if(error.isNotBlank()) Text(error)
+    if(error.isNotBlank()) {
+        val success=error=="Datei gespeichert"
+        LaunchedEffect(error) { if(success) { delay(4000);error="" } }
+        when {
+            success -> Notice("Export erfolgreich",error,MessageKind.Success)
+            error.contains("bereits") || error.contains("geändert") -> Notice("Plan nicht übernommen",error,MessageKind.Warning)
+            error=="Export fehlgeschlagen" -> Notice(error,"Bitte Speicherort prüfen und erneut versuchen.")
+            else -> Notice("Import fehlgeschlagen",error)
+        }
+    }
     val p=proposal
     if(p!=null) {
         Head("Vorschlag prüfen")
@@ -110,7 +120,7 @@ fun example(today:LocalDate, base:String):String = """
         OutlinedButton(onClick={proposal=null;raw=""},modifier=Modifier.fillMaxWidth()) {Text("Ablehnen")}
     } else {
         Block {
-            Primary("Plandatei öffnen") {pick.launch(arrayOf("application/json","text/*","application/octet-stream"))}
+            Primary("Plandatei importieren") {error="";pick.launch(arrayOf("application/json","text/*","application/octet-stream"))}
             OutlinedButton(onClick={preview(clip.primaryClip?.getItemAt(0)?.text?.toString().orEmpty())},modifier=Modifier.fillMaxWidth()) {Text("Aus Zwischenablage einfügen")}
             if(base=="initial") TextButton(onClick={preview(example(LocalDate.now(),base))}) {Text("Beispielplan für heute ansehen")}
         }
@@ -121,7 +131,7 @@ fun example(today:LocalDate, base:String):String = """
                 Checkbox(checked=gps,onCheckedChange={gps=it})
                 Text("GPS-Rohdaten einschließen")
             }
-            Primary("Zusammenfassung speichern") {export.launch("training-"+LocalDate.now()+".json")}
+            OutlinedButton(onClick={error="";export.launch("training-"+LocalDate.now()+".json")},modifier=Modifier.fillMaxWidth()) {Text("Zusammenfassung speichern")}
         }
     }
 }
@@ -151,14 +161,14 @@ fun changeKind(a:JSONObject?, b:JSONObject?):String = when {
     else -> "Geändert"
 }
 
-private fun JSONObject.details(plan:JSONObject):String = listOf(
-    dayLabel(),slot(),str("sport"),str("route"),mapOf("plan" to plan).timing(this).label,
+private fun JSONObject.details(plan:JSONObject):List<String> = listOf(
+    dayLabel(),slot(),str("sport").takeUnless { it==title() }.orEmpty(),str("route"),mapOf("plan" to plan).timing(this).label,
     if(has("remind")) "Erinnerung ${str("remind")} Min. vorher" else "",
     if(has("drink")) "Trinken alle ${str("drink")} Min." else "",
     if(has("food")) "Essen alle ${str("food")} Min." else ""
-).filter(String::isNotBlank).joinToString(" · ")
+)
 
-private fun JSONObject.describeStep() = listOf(str("name"),str("sport"),stepLabel(this),
+private fun JSONObject.describeStep() = listOf(str("name"),str("sport"),compactGoal(this),
     if(has("low")) "${str("low")}–${str("high")} bpm" else "",
     if(has("speedMps")) str("speedMps")+" m/s" else ""
 ).filter(String::isNotBlank).joinToString(" · ")
@@ -192,23 +202,70 @@ private fun JSONObject.describeStep() = listOf(str("name"),str("sport"),stepLabe
                     "Unverändert" -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.primary
                 }
-                Text(kind,color=color,fontWeight=FontWeight.Bold)
-                Text(if(before!=null && before.title()!=session.title()) before.title()+" → "+session.title() else session.title())
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Surface(color=color.copy(alpha=.12f),shape=RoundedCornerShape(6.dp)) {
+                        Text(kind,Modifier.padding(horizontal=7.dp,vertical=4.dp),color=color,fontWeight=FontWeight.Bold,fontSize=13.sp)
+                    }
+                    Text(if(before!=null && before.title()!=session.title()) before.title()+" → "+session.title() else session.title(),
+                        fontWeight=FontWeight.Bold,fontSize=17.sp)
+                }
                 val previous=before?.details(old)
                 val current=after?.details(new)
-                if(previous!=null && current!=null && previous!=current) Note("Bisher · "+previous)
-                Text(current ?: previous.orEmpty())
+                val details=current ?: previous.orEmpty()
+                Note(details.filterIndexed { i,v -> v.isNotBlank() && (previous==null || current==null || previous[i]==v) }.joinToString(" · "))
+                if(previous!=null && current!=null) previous.zip(current).filter { it.first!=it.second }.forEach { (l,r) ->
+                    Text(l.ifBlank { "Neu" }+" → "+r.ifBlank { "entfernt" },color=color,fontWeight=FontWeight.Bold)
+                }
                 val from=before?.steps().orEmpty()
                 val to=after?.steps().orEmpty()
-                for(i in 0 until maxOf(from.size,to.size)) {
+                var showAll by remember(new,id) { mutableStateOf(false) }
+                val count=maxOf(from.size,to.size)
+                if(count>3) TextButton(onClick={showAll=!showAll}) {
+                    Text(if(showAll)"Abschnitte ausblenden" else "Alle Abschnitte ansehen ($count)")
+                }
+                for(i in 0 until count) {
                     val left=from.getOrNull(i)
                     val right=to.getOrNull(i)
                     if(before!=null && after!=null && !same(left,right)) {
-                        Text((left?.describeStep() ?: "Neu")+" → "+(right?.describeStep() ?: "entfernt"),color=color,fontWeight=FontWeight.Bold)
-                    } else Note((right ?: requireNotNull(left)).describeStep())
+                        Text(stepChange(left,right),color=color,fontWeight=FontWeight.Bold)
+                    } else if(count<=3 || showAll) Note((right ?: requireNotNull(left)).describeStep())
                 }
             }
         }
     }
     Note("Der Vorschlag ersetzt deinen gesamten Plan. Deine Aufzeichnungen bleiben erhalten.")
+}
+
+private fun compactGoal(x:JSONObject):String = when {
+    x.has("meters") -> distanceLabel(x.getLong("meters"))
+    x.has("seconds") && x.getLong("seconds")<60 -> x.str("seconds")+" Sek."
+    x.has("seconds") && x.getLong("seconds")%60==0L -> (x.getLong("seconds")/60).toString()+" Min."
+    else -> stepLabel(x)
+}
+
+fun stepChange(left:JSONObject?, right:JSONObject?):String {
+    if(left!=null && right!=null && left.str("name")==right.str("name")) {
+        return left.describeStep()+" → "+right.describeStep().removePrefix(right.str("name")+" · ")
+    }
+    return (left?.describeStep() ?: "Neu")+" → "+(right?.describeStep() ?: "entfernt")
+}
+
+enum class MessageKind { Error, Warning, Success }
+@Composable fun Notice(title:String, message:String, kind:MessageKind=MessageKind.Error) {
+    val scheme=MaterialTheme.colorScheme
+    val (bg,fg,icon)=when(kind) {
+        MessageKind.Error -> Triple(scheme.errorContainer,scheme.onErrorContainer,Icons.Rounded.Error)
+        MessageKind.Warning -> if(isSystemInDarkTheme()) Triple(Color(0xFF543811),Color(0xFFFFDFAC),Icons.Rounded.Warning)
+            else Triple(Color(0xFFFFEBCF),Color(0xFF703900),Icons.Rounded.Warning)
+        MessageKind.Success -> Triple(scheme.secondaryContainer,scheme.onSecondaryContainer,Icons.Rounded.CheckCircle)
+    }
+    Surface(Modifier.fillMaxWidth().semantics { liveRegion=LiveRegionMode.Polite },color=bg,contentColor=fg,shape=RoundedCornerShape(10.dp)) {
+        Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Icon(icon,null)
+            Column {
+                Text(title,fontWeight=FontWeight.Bold)
+                Text(message)
+            }
+        }
+    }
 }

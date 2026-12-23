@@ -73,11 +73,16 @@ fun Data.timing(s:JSONObject, now:Instant = Instant.now()):Timing {
     return Timing("Nach $title · frühestens ab $label Uhr",now < earliest)
 }
 
+private fun List<JSONObject>.distanceTarget():Long {
+    val moving=filterNot { it.has("seconds") && it.str("name").trim().equals("Pause",ignoreCase=true) }
+    return if(moving.all { it.has("meters") }) moving.sumOf { it.getLong("meters") } else 0
+}
+
 fun JSONObject.targetLabel():String {
     val steps = steps()
     return when {
         steps.all { it.has("seconds") } -> clock(seconds())+" min"
-        steps.all { it.has("meters") } -> steps.sumOf { it.getLong("meters") }.toString()+" m"
+        steps.distanceTarget()>0 -> distanceLabel(steps.distanceTarget())
         else -> steps.size.toString()+" Abschnitte"
     }
 }
@@ -100,8 +105,8 @@ fun JSONObject.fits(log:JSONObject):Boolean {
     if(steps.isEmpty()) return false
     return when {
         steps.all { it.has("seconds") } -> log.optLong("elapsed")*100 in seconds()*70..seconds()*135
-        steps.all { it.has("meters") } -> {
-            val distance=steps.sumOf { it.getLong("meters") }
+        steps.distanceTarget()>0 -> {
+            val distance=steps.distanceTarget()
             log.optDouble("meters",0.0)*100 in distance*85.0..distance*115.0
         }
         else -> false
@@ -125,7 +130,7 @@ fun JSONObject.partial(log: JSONObject): Boolean {
     }
     return when {
         steps.all { it.has("seconds") } -> log.optLong("elapsed")==0L || shortTime(log.optLong("elapsed"),seconds())
-        steps.all { it.has("meters") } -> log.optDouble("meters",0.0)<steps.sumOf {it.getLong("meters")}*0.95
+        steps.distanceTarget()>0 -> log.optDouble("meters",0.0)<steps.distanceTarget()*0.95
         else -> false
     }
 }
@@ -133,8 +138,12 @@ fun JSONObject.partial(log: JSONObject): Boolean {
 fun Data.status(log:JSONObject):String {
     if(log.optBoolean("pending")) return "Messwerte ausstehend"
     if(log.optBoolean("ambiguous")) return "Zuordnung offen"
-    if(!log.isTraining()) return "Alltag"
+    if(!log.isTraining()) return "Ohne Plan"
     val target=plan().items("sessions").find { it.str("id")==log.str("planId") }
         ?: log.optJSONObject("assignedPlan") ?: log.optJSONObject("source")
     return if(target!=null && target.steps().isNotEmpty() && target.partial(log)) "Teilweise absolviert" else "Erledigt"
 }
+
+fun distanceLabel(meters:Long):String =
+    if(meters<1000) "$meters m" else java.math.BigDecimal.valueOf(meters,3)
+        .stripTrailingZeros().toPlainString().replace('.',',')+" km"

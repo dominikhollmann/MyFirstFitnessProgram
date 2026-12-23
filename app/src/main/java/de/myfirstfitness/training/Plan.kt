@@ -80,7 +80,7 @@ fun JSONObject.isTraining() = str("planId").isNotEmpty()
 
 fun stepLabel(x: JSONObject): String = when {
     x.has("reps") -> x.str("reps") + " Wiederholungen"
-    x.has("meters") -> x.str("meters") + " Meter"
+    x.has("meters") -> distanceLabel(x.getLong("meters"))
     x.has("seconds") -> clock(x.getLong("seconds")) + " min"
     else -> "Offen"
 }

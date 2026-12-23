@@ -31,7 +31,7 @@ import java.util.Locale
 @Composable fun Score(label:String,value:Int,update:(Int)->Unit) {
     Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.heightIn(min=48.dp)) {
         Text(label,Modifier.weight(1f))
-        TextButton(onClick={update(0)}) { Text("0 setzen") }
+        OutlinedButton(onClick={update(0)},contentPadding=PaddingValues(horizontal=12.dp)) { Text("0 setzen") }
         Text(if(value<0) "offen" else "$value / 10",Modifier.width(68.dp))
     }
     Slider(value.coerceAtLeast(0).toFloat(),{update((it+.5f).toInt())},valueRange=0f..10f,steps=9)
@@ -39,15 +39,30 @@ import java.util.Locale
 
 @Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:()->Unit) {
     var effort by rememberSaveable {mutableIntStateOf(s.optInt("effort",-1))}
-    var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",-1))}
+    var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",0))}
     var note by rememberSaveable {mutableStateOf(s.str("note"))}
     var planId by rememberSaveable {mutableStateOf(s.str("planId"))}
+    val scope=rememberCoroutineScope()
+    var deleting by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var duration by rememberSaveable { mutableStateOf(clock(s.optLong("elapsed"))) }
+    var km by rememberSaveable { mutableStateOf(if(s.has("meters")) java.math.BigDecimal.valueOf(s.getDouble("meters"))
+        .movePointLeft(3).stripTrailingZeros().toPlainString().replace('.',',') else "") }
+    var error by remember { mutableStateOf("") }
+    val corrected=if(editing) s.correctTotals(duration,km) else s
     val choices=db.candidates(s)
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
     Head(s.title())
     Note(s.str("date")+" · "+clock(s.optLong("elapsed"))+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
-    if(s.steps().isNotEmpty()) Block { s.steps().filter { it.has("actual") }.forEach {
+    TextButton(onClick={editing=!editing;error=""}) {Text(if(editing) "Änderungen an Messwerten verwerfen" else "Dauer und Strecke bearbeiten")}
+    if(editing) Block {
+        OutlinedTextField(duration,{duration=it},label={Text("Minuten:Sekunden")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(km,{if(distanceInput.matches(it)) km=it},label={Text("Kilometer (optional)")},
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.fillMaxWidth())
+        Note("Die ursprünglichen Messwerte, Abschnitte und GPS-Punkte bleiben erhalten.")
+    }
+    if(s.steps().any { it.has("actual") }) Block { s.steps().filter { it.has("actual") }.forEach {
         Text(it.str("name")+" · "+if(it.has("actualReps")) it.str("actualReps")+" ×" else clock(it.optLong("actual")))
     } }
     Block {
@@ -65,18 +80,33 @@ import java.util.Locale
             FilterChip(selected=selected,onClick={planId=p.str("id");decided=true},label={
                 Text((if(selected)"✓ " else "")+label)
             })
-            if(selected) Note(if(p.partial(s)) "Teilweise absolviert" else "Erledigt")
+            if(selected) Note(if(p.partial(corrected ?: s)) "Teilweise absolviert" else "Erledigt")
         }
         val daily=planId.isEmpty() && (!ask || decided)
-        FilterChip(selected=daily,onClick={planId="";decided=true},label={Text(if(daily)"✓ Alltag" else "Alltag")})
+        FilterChip(selected=daily,onClick={planId="";decided=true},label={Text(if(daily)"✓ Ohne Plan" else "Ohne Plan")})
     }
-    if(ask && !decided) Note("Bitte Training oder Alltag auswählen.")
-    else Primary("Speichern") {
+    if(error.isNotBlank()) Notice("Änderung fehlgeschlagen",error)
+    if(ask && !decided) Note("Bitte eine Einheit oder „Ohne Plan“ auswählen.")
+    Primary("Speichern",enabled=!ask || decided) {
+        if(corrected==null) {
+            error="Bitte Dauer in Minuten und Sekunden sowie die Entfernung prüfen."
+            return@Primary
+        }
         val assigned=choices.find { it.str("id")==planId }
-        app.put("log:"+s.str("id"),s.copyJson().put("effort",effort.takeIf {it>=0})
+        app.put("log:"+s.str("id"),corrected.copyJson().put("effort",effort.takeIf {it>=0})
             .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
             .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan")))
         close()
+    }
+    TextButton(onClick={deleting=true},modifier=Modifier.fillMaxWidth()) {
+        Text("Aufzeichnung löschen",color=MaterialTheme.colorScheme.error)
+    }
+    if(deleting) RemovalDialog(false,{deleting=false}) {
+        deleting=false
+        scope.launch {
+            runCatching { app.erase(s.getString("id")) }.onSuccess { close() }
+                .onFailure { error="Aufzeichnung konnte nicht gelöscht werden." }
+        }
     }
 }
 
@@ -92,7 +122,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     var km by rememberSaveable {mutableStateOf("")}
     var note by rememberSaveable {mutableStateOf("")}
     var effort by rememberSaveable {mutableIntStateOf(-1)}
-    var knees by rememberSaveable {mutableIntStateOf(-1)}
+    var knees by rememberSaveable {mutableIntStateOf(0)}
     var error by remember {mutableStateOf(false)}
     Head("Einheit nachtragen")
     Block {
@@ -123,7 +153,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         Score("Kniebeschwerden",knees){knees=it}
         OutlinedTextField(note,{note=it},label={Text("Notiz (optional)")},modifier=Modifier.fillMaxWidth())
     }
-    if(error) Text("Bitte Datum, Dauer und Strecke prüfen.")
+    if(error) Notice("Eintrag nicht gespeichert","Bitte Datum, Dauer und Strecke prüfen.")
     Primary("Speichern") {
         val duration=minutes.toLongOrNull()
         val distance=km.replace(',','.').toDoubleOrNull()
@@ -184,7 +214,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     }
     db.logs().filter { it.str("date")==yesterday.toString() && it.containsRun() }.forEach { log ->
         key(log.str("id")) {
-            var knee by rememberSaveable { mutableIntStateOf(log.optInt("nextKnee",-1)) }
+            var knee by rememberSaveable { mutableIntStateOf(log.optInt("nextKnee",0)) }
             Block {
                 Score("Knie nach "+log.title(),knee){knee=it}
                 TextButton(enabled=knee>=0,onClick={app.put("log:"+log.str("id"),log.copyJson().put("nextKnee",knee))}) {Text("Rückmeldung speichern")}
@@ -210,7 +240,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     val logs=db.logs().filter { mode==0 || it.isTraining()==(mode==1) }
     Head("Statistik")
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        listOf("Gesamt","Training","Alltag").forEachIndexed { index,name ->
+        listOf("Gesamt","Mit Plan","Ohne Plan").forEachIndexed { index,name ->
             FilterChip(mode==index,{mode=index},{Text(name)})
         }
     }
@@ -229,6 +259,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         }
     }
     Head("Verlauf")
+    if(logs.isNotEmpty()) Note("Zum Bearbeiten oder Löschen eine Aktivität antippen.")
     if(logs.isEmpty()) Note("Noch keine passenden Aktivitäten.")
     logs.forEach { s -> Block { SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else clock(s.optLong("elapsed"))+" · "+db.status(s)) {open("log:"+s.str("id"))} } }
 }
