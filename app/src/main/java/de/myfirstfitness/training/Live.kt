@@ -29,6 +29,7 @@ import java.util.Locale
     val ctx=LocalContext.current
     fun cmd(name:String, v:String?=null) = TrainingService.send(ctx,name,v)
     var confirm by remember { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
     var choose by remember { mutableStateOf(false) }
     val x=s.currentStep()
     val paused=s.optBoolean("paused")
@@ -44,7 +45,7 @@ import java.util.Locale
             },color=accent)
             if(x!=null) Head(x.str("name"))
             val value=when {
-                x?.has("reps")==true -> x.str("reps")+" ×"
+                x?.has("reps")==true -> x.optInt("resumeReps",x.optInt("reps")).toString()+" ×"
                 x?.has("seconds")==true -> clock((x.optLong("seconds")-s.phaseTime()).coerceAtLeast(0))
                 x?.has("meters")==true -> (x.optLong("meters")-s.optDouble("meters")+s.optDouble("startMeters",0.0)).toInt().coerceAtLeast(0).toString()+" m"
                 else -> clock(s.optLong("elapsed"))
@@ -56,21 +57,35 @@ import java.util.Locale
             s.steps().getOrNull(s.optInt("index")+1)?.let {Text("Danach: "+it.str("name"),color=accent)}
         }
     }
-    if(x!=null) Primary(if(x.has("reps"))"Satz bestätigen" else "Nächster Abschnitt") {cmd("next")}
+    val next=if(x?.has("reps")==true)"Satz bestätigen" else "Nächster Abschnitt"
+    when {
+        done -> Primary("Training beenden") {confirm=true}
+        paused && x!=null -> OutlinedButton(onClick={cmd("next")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text(next)}
+        paused -> Primary("Fortsetzen") {cmd("resume")}
+        x==null -> Primary("Pause") {cmd("pause")}
+        else -> Primary(next) {cmd("next")}
+    }
+    if(x!=null) {
+        if(paused) Primary("Fortsetzen") {cmd("resume")}
+        else OutlinedButton(onClick={cmd("pause")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text("Pause")}
+    }
+    if(s.optInt("index")>0) TextButton(onClick={cmd("previous")}) {
+        Icon(Icons.Rounded.Undo,null)
+        Text("Vorheriger Abschnitt")
+    }
     val last=s.steps().take(s.optInt("index")).lastOrNull { it.has("actualReps") }
     if(last!=null) Block {
         Note("Letzter Satz · "+last.str("name"))
         Row(verticalAlignment=Alignment.CenterVertically) {
-            Button(onClick={cmd("adjust","-1")},enabled=last.optInt("actualReps")>0,
+            FilledTonalButton(onClick={cmd("adjust","-1")},enabled=last.optInt("actualReps")>0,
                 shape=RoundedCornerShape(10.dp),modifier=Modifier.heightIn(min=52.dp)) {Text("−1",fontSize=20.sp)}
             Text(last.str("actualReps")+" ×",Modifier.weight(1f),fontSize=30.sp,
                 fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-            Button(onClick={cmd("adjust","1")},shape=RoundedCornerShape(10.dp),
+            FilledTonalButton(onClick={cmd("adjust","1")},shape=RoundedCornerShape(10.dp),
                 modifier=Modifier.heightIn(min=52.dp)) {Text("+1",fontSize=20.sp)}
         }
     }
-    if(!done) Primary(if(paused)"Fortsetzen" else "Pause") {cmd(if(paused)"resume" else "pause")}
-    OutlinedButton(onClick={confirm=true},modifier=Modifier.fillMaxWidth()) {Text("Training beenden")}
+    if(!done) OutlinedButton(onClick={confirm=true},modifier=Modifier.fillMaxWidth()) {Text("Training beenden")}
     if(x!=null && (x.str("name") in exercises || x.has("reps"))) {
         ExerciseGuide(x.str("name"))
         TextButton(onClick={choose=!choose}) { Text("Übung austauschen") }
@@ -79,9 +94,17 @@ import java.util.Locale
         }
     }
     if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Training abschließen?")},
-        text={Text("Die bisherige Aufzeichnung wird gespeichert.")},
-        confirmButton={TextButton(onClick={confirm=false;cmd("end")}){Text("Speichern")}},
-        dismissButton={TextButton(onClick={confirm=false}){Text("Abbrechen")}})
+        text={Text("Deine Aufzeichnung umfasst "+clock(s.optLong("elapsed"))+" min.")},
+        confirmButton={
+            Column {
+                Primary("Speichern") {confirm=false;cmd("end")}
+                TextButton(onClick={confirm=false;discard=true},modifier=Modifier.fillMaxWidth()) {
+                    Text("Training verwerfen",color=MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick={confirm=false},modifier=Modifier.fillMaxWidth()) {Text("Zurück")}
+            }
+        })
+    if(discard) RemovalDialog(true,{discard=false}) { discard=false;cmd("discard") }
 }
 
 @Composable fun ExerciseGuide(name:String) {

@@ -43,6 +43,7 @@ class TrainingService : Service(), LocationListener {
     private var closing = false
     private var nextWrite = 0L
     private var lastSave: Job? = null
+    private var lastPoint: Job? = null
     private fun release() { audio.abandonAudioFocusRequest(focus) }
     private fun say(text: String) {
         if (!ready || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
@@ -73,7 +74,9 @@ class TrainingService : Service(), LocationListener {
     private fun announce(s: JSONObject) {
         val x = s.currentStep()
         say(if (x == null) s.title() else x.str("name") + ". " + when {
-            x.has("seconds") -> x.str("seconds")+" Sekunden"
+            x.has("seconds") -> (x.getLong("seconds")-s.phaseTime()).coerceAtLeast(0).toString()+" Sekunden"
+            x.has("meters") -> (x.getLong("meters")-s.optDouble("meters",0.0)+s.optDouble("startMeters",0.0)).toLong().coerceAtLeast(0).toString()+" Meter"
+            x.has("resumeReps") -> x.str("resumeReps")+" Wiederholungen"
             else -> stepLabel(x)
         })
     }
@@ -183,24 +186,32 @@ class TrainingService : Service(), LocationListener {
                 if(s.remove("announceAfterPause")==true) announce(s) else say("Weiter")
             }
             "next" -> advance(s)
+            "previous" -> if(s.previousPhase()) {
+                voice?.stop()
+                release()
+                if(!s.optBoolean("paused")) announce(s)
+            }
             "swap" -> if(x!=null) x.put("name",i.getStringExtra("value"))
             "adjust" -> s.steps().take(s.optInt("index")).lastOrNull { it.has("actualReps") }?.let {
                 it.put("actualReps",(it.optInt("actualReps")+i.getStringExtra("value")!!.toInt()).coerceAtLeast(0))
             }
-            "end" -> {
+            "end", "discard" -> {
+                val discard=i.action=="discard"
                 closing=true
                 if(x!=null) x.put("actual",s.phaseTime()).put("actualMeters",s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0))
                 s.put("ended",System.currentTimeMillis())
                 val key = "log:"+s.str("id")
                 training().scope.launch {
                     lastSave?.join()
-                    training().db.withTransaction {
+                    lastPoint?.join()
+                    if(discard) training().erase(s.str("id"),active=true)
+                    else training().db.withTransaction {
                         val db=training().journal.all().associate { it.key to JSONObject(it.data) }
                         db.assign(s)
                         training().journal.save(Entry(key,s.toString()))
                         training().journal.remove("active")
                     }
-                    finished.value=key
+                    finished.value=if(discard) null else key
                     live.value=null
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -216,7 +227,8 @@ class TrainingService : Service(), LocationListener {
         val s=current ?: return
         if(closing || s.optBoolean("paused")) return
         val point=Point(s.str("id"),p.time,p.latitude,p.longitude,p.altitude.takeIf {p.hasAltitude()},p.accuracy,p.speed.takeIf {p.hasSpeed()})
-        training().scope.launch { training().journal.track(point) }
+        val before=lastPoint
+        lastPoint=training().scope.launch { before?.join(); training().journal.track(point) }
         if(!p.hasAccuracy() || p.accuracy !in 0.1f..25f || SystemClock.elapsedRealtimeNanos()-p.elapsedRealtimeNanos > 10_000_000_000L) return
         val old=previous
         if(old==null) previous=p else {

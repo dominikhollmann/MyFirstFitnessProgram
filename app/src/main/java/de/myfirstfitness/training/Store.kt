@@ -24,6 +24,7 @@ interface Journal {
     @Query("SELECT data FROM Entry WHERE `key`=:key") suspend fun get(key: String): String?
     @Upsert suspend fun save(entry: Entry)
     @Query("DELETE FROM Entry WHERE `key`=:key") suspend fun remove(key: String)
+    @Query("DELETE FROM Point WHERE session=:id") suspend fun removePoints(id:String)
     @Upsert suspend fun track(point: Point)
     @Query("SELECT * FROM Point ORDER BY stamp") suspend fun points(): List<Point>
     @Query("SELECT * FROM Point WHERE session=:id ORDER BY stamp") suspend fun route(id: String): List<Point>
@@ -44,6 +45,18 @@ class TrainingApp : Application() {
     fun put(key: String, value: JSONObject) {
         val record = Entry(key, value.toString())
         scope.launch { journal.save(record) }
+    }
+
+    suspend fun erase(id:String, active:Boolean=false) {
+        db.withTransaction {
+            val key=if(active) "active" else "log:$id"
+            val record=journal.get(key)
+            if(record!=null) {
+                require(JSONObject(record).str("id")==id && id.isNotBlank())
+                journal.remove(key)
+            }
+            journal.removePoints(id)
+        }
     }
 
     suspend fun accept(raw: String) {
@@ -99,7 +112,7 @@ fun newLog(s: JSONObject, day: LocalDate = LocalDate.now()): JSONObject =
     JSONObject().put("id",UUID.randomUUID().toString()).put("date",day.toString())
         .put("started",System.currentTimeMillis()).put("sport",s.str("sport"))
         .put("title",s.title()).put("planId",s.str("id")).put("source",s)
-        .put("steps",s.optJSONArray("steps") ?: JSONArray()).put("elapsed",0)
+        .put("steps",s.optJSONArray("steps")?.let { JSONArray(it.toString()) } ?: JSONArray()).put("elapsed",0)
         .put("index",0).put("segmentStart",0).put("meters",0.0).put("paused",false)
 
 fun Data.forSession(id: String) = logs().find { it.str("planId") == id && id.isNotBlank() }
@@ -111,8 +124,27 @@ fun JSONObject.containsRun() = str("sport") == "Laufen" || steps().any { it.str(
 fun JSONObject.finishPhase() {
     val x = currentStep() ?: return
     x.put("actual",phaseTime()).put("actualMeters",optDouble("meters",0.0)-optDouble("startMeters",0.0))
-    if (x.has("reps")) x.put("actualReps",x.optInt("reps"))
+    if (x.has("reps")) x.put("actualReps",x.optInt("resumeReps",x.optInt("reps")))
+    x.remove("resumeReps")
     put("index",optInt("index")+1)
     put("segmentStart",optLong("elapsed"))
     put("startMeters",optDouble("meters",0.0))
+}
+
+// Keep total time and GPS distance monotonic, even when correcting a mistaken advance.
+fun JSONObject.previousPhase():Boolean {
+    val index=optInt("index")-1
+    val previous=steps().getOrNull(index) ?: return false
+    val time=previous.optLong("actual")
+    val distance=previous.optDouble("actualMeters",0.0)
+    val restart=time>=previous.optLong("seconds",Long.MAX_VALUE) ||
+        distance>=previous.optDouble("meters",Double.MAX_VALUE)
+    put("index",index)
+    put("segmentStart",optLong("elapsed")-if(restart) 0L else time)
+    put("startMeters",optDouble("meters",0.0)-if(restart) 0.0 else distance)
+    if(previous.has("actualReps")) previous.put("resumeReps",previous.getInt("actualReps"))
+    for(field in listOf("actual","actualMeters","actualReps")) previous.remove(field)
+    remove("complete")
+    put("announceAfterPause",optBoolean("paused"))
+    return true
 }

@@ -41,8 +41,8 @@ val pine = Color(0xFF113B33)
 }
 @Composable fun Head(t: String) = Text(t,fontSize=21.sp,fontWeight=FontWeight.Bold)
 @Composable fun Note(t: String) = Text(t,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-@Composable fun Primary(t: String, onClick:()->Unit) {
-    Button(onClick,Modifier.fillMaxWidth().heightIn(min=50.dp),shape=RoundedCornerShape(12.dp)) { Text(t) }
+@Composable fun Primary(t: String, enabled:Boolean=true, onClick:()->Unit) {
+    Button(onClick,Modifier.fillMaxWidth().heightIn(min=50.dp),enabled=enabled,shape=RoundedCornerShape(10.dp)) { Text(t) }
 }
 @Composable fun SportRow(sport:String, title:String, sub:String, action:()->Unit) {
     val index=sports.indexOf(sport).let { if(it<0) 7 else it }
@@ -62,6 +62,8 @@ val pine = Color(0xFF113B33)
     val db by app.data.collectAsState()
     val live by TrainingService.live.collectAsState()
     val finished by TrainingService.finished.collectAsState()
+    var imported by remember { mutableStateOf(false) }
+    LaunchedEffect(imported) { if(imported) { delay(4000); imported=false } }
     var page by rememberSaveable { mutableStateOf("Heute") }
     var day by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var selected by rememberSaveable { mutableStateOf("") }
@@ -79,6 +81,7 @@ val pine = Color(0xFF113B33)
     }
     LaunchedEffect(Unit) { while(true) { today=LocalDate.now(); delay(30000) } }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        page="Heute"
         pending?.let { TrainingService.send(ctx,"start",it.toString()) }
         pending=null
     }
@@ -152,6 +155,7 @@ val pine = Color(0xFF113B33)
                             db.plan().goalLabel(today)?.let { Text(it,Modifier.weight(1f,false),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold) }
                             IconButton(onClick={page="Austausch"}) { Icon(Icons.Rounded.Sync,"Plan und Datenaustausch") }
                         }
+                        if(imported) Notice("Trainingsplan übernommen","Dein Tagesplan wurde aktualisiert.",MessageKind.Success)
                         val list=db.plan().onDay(today)
                         val open=list.filter { db.forSession(it.str("id"))==null && db["skip:"+it.str("id")]==null }
                         val next=open.firstOrNull { !db.timing(it).waitRecommended } ?: open.firstOrNull()
@@ -173,7 +177,7 @@ val pine = Color(0xFF113B33)
                                     }
                                     Text(next?.title() ?: if(list.isEmpty())"Kein Training geplant" else "Keine offenen Einheiten",
                                         fontWeight=FontWeight.Bold,fontSize=25.sp)
-                                    if(next!=null) Text(next.str("sport")+" · "+next.steps().size+" Abschnitte")
+                                    if(next!=null) Text(next.str("sport")+" · "+next.targetLabel())
                                     if(next!=null) db.timing(next).label.takeIf(String::isNotBlank)?.let { Text(it,color=accent) }
                                     Button(onClick={if(next==null)page="Frei" else begin(next)},Modifier.fillMaxWidth().heightIn(min=50.dp),
                                         colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=pine),shape=RoundedCornerShape(12.dp)) {
@@ -194,7 +198,9 @@ val pine = Color(0xFF113B33)
                     "Frei" -> {
                         Head("Freies Training")
                         Note("Mit der Auswahl beginnt die Aufzeichnung.")
-                        Block { sports.filter { it!="Wechsel" }.forEach { sport ->
+                        val recent=db.logs().firstOrNull { it.str("sport") in sports && it.str("sport")!="Wechsel" }?.str("sport") ?: "Laufen"
+                        Primary("$recent starten") { begin(JSONObject().put("sport",recent)) }
+                        Block { sports.filter { it!="Wechsel" && it!=recent }.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
                         } }
                     }
@@ -222,8 +228,10 @@ val pine = Color(0xFF113B33)
                         }
                         Head(date.format(fullDate))
                         DayList(db,date,::details) {selected=it;page="Training"}
-                        if(!date.isAfter(today)) TextButton(onClick={selected="";page="Nachtragen"}) { Text("Einheit nachtragen") }
-                        TextButton(onClick={page="Austausch"}) { Text("Plan importieren") }
+                        if(!date.isAfter(today)) {
+                            Primary("Einheit nachtragen") { selected="";page="Nachtragen" }
+                            TextButton(onClick={page="Austausch"}) { Text("Plan importieren") }
+                        } else Primary("Plan importieren") { page="Austausch" }
                     }
                     "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { s ->
                         Head(s.title())
@@ -236,11 +244,14 @@ val pine = Color(0xFF113B33)
                         Primary("Training starten") { begin(s) }
                         TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
                     }
-                    "Austausch" -> Exchange(db,app) {page="Heute"}
+                    "Austausch" -> Exchange(db,app) {imported=true;page="Heute"}
                     "Training" -> db[selected]?.let { Feedback(it,app,db) {page="Heute"} }
                     "Nachtragen" -> Manual(db,app,day,selected) {page="Heute"}
                     "Morgenbericht" -> Morning(db,app,today) { selected=it;day=today.minusDays(1).toString();page="Nachtragen" }
-                    "Statistik" -> Stats(db) {selected=it;page="Training"}
+                    "Statistik" -> {
+                        Stats(db) {selected=it;page="Training"}
+                        Primary("Einheit nachtragen") {day=today.toString();selected="";page="Nachtragen"}
+                    }
                 }
             }
         }
@@ -260,7 +271,7 @@ val pine = Color(0xFF113B33)
                 db.containsKey("skip:"+s.str("id")) -> "Ausgefallen"
                 else -> "Geplant"
             }
-            SportRow(s.str("sport"),s.title(),listOf(s.slot(),status,if(activity==null)db.timing(s).label else "").filter(String::isNotBlank).joinToString(" · ")) { details(s) }
+            SportRow(s.str("sport"),s.title(),listOf(s.slot(),s.targetLabel(),status,if(activity==null)db.timing(s).label else "").filter(String::isNotBlank).joinToString(" · ")) { if(activity!=null) log("log:"+activity.str("id")) else details(s) }
         }
         logs.forEach { s -> SportRow(s.str("sport"),s.title(),"✓ "+clock(s.optLong("elapsed"))) {log("log:"+s.str("id"))} }
     }
