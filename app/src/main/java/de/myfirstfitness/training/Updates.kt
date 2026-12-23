@@ -5,9 +5,6 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -127,6 +124,7 @@ private suspend fun download(context: Context, update: Update): Uri = withContex
             try {
                 val uri = download(context, update)
                 ensureActive()
+                // Let Android offer one-time approval when opening the verified APK.
                 context.startActivity(Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
@@ -136,19 +134,10 @@ private suspend fun download(context: Context, update: Update): Uri = withContex
             finally { busy = false }
         }
     }
-    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (context.packageManager.canRequestPackageInstalls()) install()
-    }
     Block {
         Text("Update auf ${update.version} verfügbar")
         if (failed) Note("Update fehlgeschlagen. Die bisherige Version bleibt installiert.")
         if (busy) LinearProgressIndicator()
-        else TextButton(onClick = {
-            if (context.packageManager.canRequestPackageInstalls()) install()
-            else runCatching {
-                settings.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")))
-            }.onFailure { failed = true }
-        }) { Text("Herunterladen und installieren") }
+        else TextButton(onClick = { install() }) { Text("Herunterladen und installieren") }
     }
 }
