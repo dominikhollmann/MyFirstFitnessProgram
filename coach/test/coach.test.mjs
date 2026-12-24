@@ -70,3 +70,21 @@ test("unpriced model and exhausted budget block outbound requests",async()=>{
   assert.equal((await generate(job,l,env,provider(calls))).status,402)
   assert.equal(calls.length,0)
 })
+
+test("Cloudflare-compatible redirect handling and sanitized provider errors",async()=>{
+  const l=ledger()
+  let redirect
+  const result=await generate(job,l,env,async(_url,options)=>{
+    redirect=options.redirect
+    return {ok:false,status:403,json:async()=>({error:{
+      message:"Missing scopes: api.responses.write. Private details",code:"insufficient_permissions"
+    }})}
+  })
+  assert.equal(redirect,"manual")
+  assert.equal(result.status,502)
+  assert.equal(result.data.stage,"count")
+  assert.equal(result.data.failure.status,403)
+  assert.equal(result.data.failure.missing,"api.responses.write")
+  assert.ok(!JSON.stringify(result).includes("Private details"))
+  assert.equal(l.status().remaining,limit)
+})
