@@ -20,7 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import androidx.core.content.edit
+import org.json.JSONObject
 
 enum class Appearance(val title:String) { SYSTEM("System"), LIGHT("Hell"), DARK("Dunkel");
     fun dark(system:Boolean) = if(this==SYSTEM) system else this==DARK
@@ -86,7 +86,9 @@ private val type=Typography(
 
 @Composable fun MainActivity.TrainerTheme() {
     val preferences=remember { getSharedPreferences("appearance",Context.MODE_PRIVATE) }
-    var mode by remember { mutableStateOf(Appearance.entries.find { it.name==preferences.getString("mode",null) } ?: Appearance.SYSTEM) }
+    val records by training().data.collectAsState()
+    val saved=records["appearance"]?.str("mode") ?: preferences.getString("mode",null)
+    val mode=Appearance.entries.find { it.name==saved } ?: Appearance.SYSTEM
     val dark=mode.dark(isSystemInDarkTheme())
     val palette=if(dark) darkPalette else lightPalette
     SideEffect {
@@ -99,8 +101,7 @@ private val type=Typography(
         MaterialTheme(colorScheme=remember(palette){palette.scheme()},typography=type,
             shapes=Shapes(small=ControlShape,medium=ControlShape,large=CardShape,extraLarge=CardShape)) {
             TrainingHome(mode) { choice ->
-                mode=choice
-                preferences.edit { putString("mode",choice.name) }
+                training().put("appearance",JSONObject().put("mode",choice.name))
             }
         }
     }

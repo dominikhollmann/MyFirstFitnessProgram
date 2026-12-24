@@ -23,7 +23,7 @@ Codex kann den Emulator per Android Debug Bridge bedienen und die Android-Oberfl
 .\work\sdk\platform-tools\adb.exe -s emulator-5564 emu kill
 ```
 
-Der Test Discard erwartet eine leere Historie und die Startseite. Er startet eine neue Aufzeichnung, bricht den ersten Verwerfversuch ab, verwirft nach erneuter Nachfrage und prüft den Verlauf. Mit dem Beispielplan von heute prüft `-Scenario Previous` den Wechsel zum vorigen Abschnitt bei pausiertem Rumpftraining. Die Skripte verwenden nur den festen Emulator-Port 5564 und prüfen den Gerätenamen. Den Emulator vor einem Wechsel zwischen sichtbarer und unsichtbarer Ausführung beenden.
+Der Test Discard erwartet eine leere Historie und die Startseite. Er startet eine neue Aufzeichnung, bricht den ersten Verwerfversuch ab, verwirft nach erneuter Nachfrage und prüft den Verlauf. Mit einem vom Coach bestätigten Plan mit Rumpftraining für heute prüft `-Scenario Previous` den Wechsel zum vorigen Abschnitt bei pausiertem Rumpftraining. Die Skripte verwenden nur den festen Emulator-Port 5564 und prüfen den Gerätenamen. Den Emulator vor einem Wechsel zwischen sichtbarer und unsichtbarer Ausführung beenden.
 
 ## Voraussetzungen bei Neueinrichtung
 

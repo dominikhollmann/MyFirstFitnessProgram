@@ -25,7 +25,7 @@ import java.time.*
 import java.util.Locale
 
 @Composable internal fun CoachScreen(db:Data,app:TrainingApp,scroll:ScrollState,question:String,write:(String)->Unit,
-                                    exchange:()->Unit,clarify:()->Unit,accepted:()->Unit) {
+                                    clarify:()->Unit,accepted:()->Unit) {
     val api=app.coach
     val paired by api.paired.collectAsState()
     val busy by api.busy.collectAsState()
@@ -56,12 +56,10 @@ import java.util.Locale
             WeekSettings(db,app)
             TextButton(enabled=!busy,onClick={app.scope.launch { api.disconnect() }}) {Text("Gerät trennen")}
         }
-        TextButton(onClick=exchange) {Text("Plan und Datenaustausch ›")}
         return
     }
     if(!paired) {
-        ConnectCoach(app,busy)
-        TextButton(onClick=exchange) { Text("Plan ohne Coach importieren ›") }
+        ConnectCoach(app,busy,db["coachSettings"])
         return
     }
     db["coachBudget"]?.let { Budget(it) }
@@ -123,10 +121,11 @@ import java.util.Locale
     else OutlinedButton(onClick={send()},enabled=enabled,shape=ControlShape,modifier=Modifier.fillMaxWidth()) {Text("Mit Coach besprechen")}
 }
 
-@Composable private fun ConnectCoach(app:TrainingApp,busy:Boolean) {
+@Composable private fun ConnectCoach(app:TrainingApp,busy:Boolean,settings:JSONObject?) {
     var address by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    var auto by rememberSaveable { mutableStateOf(true) }
+    val time=settings?.str("time")?.takeIf { it.isNotBlank() } ?: "19:00"
+    var auto by rememberSaveable(settings?.toString()) { mutableStateOf(settings==null || settings.str("time").isNotBlank()) }
     val notify=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val scope=rememberCoroutineScope()
     Block {
@@ -138,7 +137,7 @@ import java.util.Locale
             visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically) {
             Checkbox(auto,{auto=it})
-            Text("Sonntags um 19 Uhr automatisch auswerten")
+            Text("Sonntags um $time Uhr automatisch auswerten")
         }
         Note("Gemeinsames KI-Budget für Chat und Wochenplanung · 3 US-Dollar pro Monat")
         Primary("Verbinden",!busy && runCatching { coachOrigin(address) }.isSuccess &&
@@ -147,9 +146,9 @@ import java.util.Locale
                 if(app.coach.pair(address,code)) {
                     code=""
                     if(auto) {
-                        app.put("coachSettings",JSONObject().put("time","19:00"))
+                        app.put("coachSettings",JSONObject().put("time",time))
                         if(Build.VERSION.SDK_INT>=33) notify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    }
+                    } else app.put("coachSettings",JSONObject())
                 }
             }
         }

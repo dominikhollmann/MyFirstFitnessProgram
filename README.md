@@ -4,20 +4,26 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 
 ## Ausprobieren
 
-1. [Training.apk herunterladen](https://github.com/dominikhollmann/MyFirstFitnessProgram/releases/latest/download/Training.apk) und unter Android installieren. Ältere Debug-Versionen haben eine andere Signatur. Ihre Deinstallation löscht die lokalen Daten. Der JSON-Export für ChatGPT ist keine wiederherstellbare Datensicherung.
-2. Unter **Heute → Plan und Datenaustausch** einen Beispielplan für den heutigen Tag ansehen oder einen eigenen [Plan importieren](docs/PLAN.md). Der Vorschlag wird erst nach Bestätigung aktiv.
+1. [Training.apk herunterladen](https://github.com/dominikhollmann/MyFirstFitnessProgram/releases/latest/download/Training.apk) und unter Android installieren. Ältere Debug-Versionen haben eine andere Signatur. Ihre Deinstallation löscht die lokalen Daten.
+2. Bei Bedarf unter **Coach** einen [Trainingsplan](docs/PLAN.md) vorschlagen lassen. Der Vorschlag wird erst nach Bestätigung aktiv.
 3. Über **Freies Training** und die Wahl einer Sportart direkt starten. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
 
 ## Persönlicher Coach
 
-Unter **Coach** lassen sich Training und Wochenplanung im Chat besprechen. Der Coach benötigt einen eigenen privaten Dienst. Die [Einrichtung und Kostenkontrolle](docs/COACH.md) beschreiben den optionalen Zugang. Ohne Verbindung funktionieren die lokalen Trainingsfunktionen und der bisherige Planaustausch weiter.
+Unter **Coach** lassen sich Training und Wochenplanung im Chat besprechen. Der Coach benötigt einen eigenen privaten Dienst. Die [Einrichtung und Kostenkontrolle](docs/COACH.md) beschreiben den optionalen Zugang. Ohne Verbindung funktionieren die lokalen Trainingsfunktionen weiter.
 
 ## Darstellung
 
 Auf Heute, Kalender und Statistik öffnet **HELL** oder **DUNKEL** oben rechts die Auswahl. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
 
-Der Kalender zeigt die Woche von Montag bis Sonntag. Die Gesamtdauer erscheint, wenn alle Abschnitte eine Zeitvorgabe haben. **Plan anpassen** öffnet den Coach. **Heute → Plan und Datenaustausch** öffnet den manuellen Import.
+Der Kalender zeigt die Woche von Montag bis Sonntag. Die Gesamtdauer erscheint, wenn alle Abschnitte eine Zeitvorgabe haben. **Plan anpassen** öffnet den Coach.
+
+## Datensicherung
+
+Unter **Heute → Datensicherung** den Datenstand als einzelne `.mtrain`-Datei über den Android-Dateidialog sichern. Sie enthält auch GPS-Rohdaten, persönliche Angaben und Coach-Nachrichten. Die Datei ist unverschlüsselt. Nur an einem privaten Ort aufbewahren. Alte JSON-Exporte enthalten keinen vollständigen Datenstand und können nicht wiederhergestellt werden.
+
+Offene Trainings vorher abschließen oder verwerfen. Vor dem Ersetzen Datum und Trainingsanzahl prüfen. Die Wiederherstellung ersetzt alle lokalen Trainingsdaten einschließlich Plänen, Tageschecks und Einstellungen. Eine Prüfsumme erkennt beschädigte Dateien. Nur eigene Sicherungen verwenden. Die Gerätekopplung bleibt lokal und der Budgetstand liegt beim Coach-Dienst. Auf einem neuen Gerät den Coach erneut verbinden.
 
 ## Entwicklung
 
@@ -39,6 +45,6 @@ Der Workflow Android verwendet seine fortlaufende Laufnummer als versionCode und
 
 ## Repository und Datenschutz
 
-GitHub Actions prüft Pull Requests gegen main und Pushes auf main. Nur künstliche Beispiele verwenden. Trainingsdateien, GPS-Daten, persönliche Pläne, Schlüssel, Konten und lokale SDK-Pfade gehören nicht ins Repository. Das Verzeichnis `private/` wird ignoriert. Datenexporte können sensible Informationen enthalten. Vor Weitergabe prüfen.
+GitHub Actions prüft Pull Requests gegen main und Pushes auf main. Nur künstliche Beispiele verwenden. Trainingsdateien, GPS-Daten, persönliche Pläne, Schlüssel, Konten und lokale SDK-Pfade gehören nicht ins Repository. Das Verzeichnis `private/` wird ignoriert. Sicherungsdateien enthalten sensible Informationen.
 
 [Entwicklungsstand und Geräteprüfungen](docs/STATUS.md) · [Lizenz](LICENSE)
