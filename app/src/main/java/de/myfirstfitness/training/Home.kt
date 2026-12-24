@@ -31,7 +31,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val navigation = listOf("Heute","Kalender","Statistik")
+private val navigation = listOf("Heute","Kalender","Coach","Statistik")
 private val symbols = listOf(Icons.Rounded.DirectionsBike, Icons.Rounded.DirectionsRun,
     Icons.Rounded.Pool, Icons.Rounded.FitnessCenter, Icons.Rounded.SwapHoriz,
     Icons.Rounded.Landscape, Icons.Rounded.Hiking, Icons.Rounded.Sports)
@@ -96,6 +96,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val screen = (ctx as MainActivity).launchScreen
     val launch by screen.collectAsState()
     LaunchedEffect(launch) {
+        if(launch=="coach") page="Coach"
         if(launch=="morning") page="Morgenbericht"
         if(launch=="today") page="Heute"
         screen.value=null
@@ -143,6 +144,29 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             selected=it; page="Training"; TrainingService.finished.value=null
         } }
     }
+    var question by rememberSaveable { mutableStateOf("") }
+    var offer by rememberSaveable { mutableStateOf("") }
+    fun afterLog(log:JSONObject?) {
+        page="Heute"
+        val fit=log?.optInt("fit") ?: 0
+        if(log!=null && (fit==1 || fit==5)) {
+            offer=log.title()+" am "+log.dayLabel()+" war "+fitLabels[fit-1].lowercase()+". Bitte passe meinen Plan an."
+        }
+    }
+    fun coach(prompt:String) {
+        question=prompt
+        page="Coach"
+        if(app.coach.paired.value && !app.coach.busy.value) {
+            question=""
+            app.scope.launch { app.coach.send(prompt,"plan") }
+        }
+    }
+    if(offer.isNotBlank()) AlertDialog(onDismissRequest={offer=""},title={Text("Plan anpassen?")},
+        text={Text("Möchtest du die Belastung mit dem Coach besprechen?")},
+        confirmButton={TextButton(onClick={coach(offer);offer=""}) {Text("Mit Coach besprechen")}},
+        dismissButton={TextButton(onClick={offer=""}) {Text("Jetzt nicht")}})
+    val review=db["coachSettings"]?.str("time").orEmpty()
+    LaunchedEffect(review) { scheduleReview(ctx,review) }
     val active=live
     androidx.activity.compose.BackHandler(enabled=page!="Heute" || active!=null) {
         if(active==null) page="Heute"
@@ -156,13 +180,14 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
                 NavigationBarItem(selected=page==name,onClick={page=name;day=today.toString()},
-                    icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.BarChart)[index],null)},
+                    icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.Forum,Icons.Rounded.BarChart)[index],null)},
                     label={Text(name)})
             }
         }
     }) { inset ->
         key(if(active!=null)"live" else page) {
-            Column(Modifier.padding(inset).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            val scroll=rememberScrollState()
+            Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(active!=null) {
                     Active(active)
@@ -181,6 +206,21 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             IconButton(onClick={page="Austausch"}) { Icon(Icons.Rounded.Sync,"Plan und Datenaustausch") }
                         }
                         if(imported) Notice("Trainingsplan übernommen","Dein Tagesplan wurde aktualisiert.",MessageKind.Success)
+                        db["coachNotice"]?.let { notice ->
+                            TextButton(onClick={page="Coach"}) { Text(notice.str("text")+" ›") }
+                        }
+                        val streak=db.returnKey(today)
+                        if(streak!=null && !db.containsKey(streak)) Block {
+                            Head("Wiedereinstieg planen?")
+                            Note("An zwei geplanten Tagen ist dein Training ausgefallen.")
+                            TextButton(onClick={
+                                app.put(streak,JSONObject())
+                                coach("Plane meinen Wiedereinstieg nach den ausgefallenen Trainingstagen.")
+                            }) { Text("Mit Coach planen") }
+                            TextButton(onClick={app.put(streak,JSONObject())}) { Text("Jetzt nicht") }
+                        } else if(db.unconfirmed(today).isNotEmpty()) {
+                            TextButton(onClick={page="Morgenbericht"}) {Text("Offene Aufzeichnungen klären ›")}
+                        }
                         val list=db.plan().onDay(today)
                         val open=list.filter { db.forSession(it.str("id"))==null && db["skip:"+it.str("id")]==null }
                         val next=open.firstOrNull { !db.timing(it).waitRecommended } ?: open.firstOrNull()
@@ -240,7 +280,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                                 details(session)
                             }
                         }
-                        Primary("Plan anpassen") { page="Austausch" }
+                        Primary("Plan anpassen") { page="Coach" }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             IconButton(onClick={day=date.minusWeeks(1).toString()}) { Icon(Icons.Rounded.ChevronLeft,"Vorige Woche") }
                             Text(date.format(DateTimeFormatter.ofPattern("MMMM yyyy",Locale.GERMAN)),Modifier.weight(1f))
@@ -277,10 +317,15 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Primary("Training starten") { begin(s) }
                         TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
                     }
+                    "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Austausch"},{page="Morgenbericht"}) {imported=true;page="Heute"}
                     "Austausch" -> Exchange(db,app) {imported=true;page="Heute"}
-                    "Training" -> db[selected]?.let { Feedback(it,app,db) {page="Heute"} }
-                    "Nachtragen" -> Manual(db,app,day,selected) {page="Heute"}
-                    "Morgenbericht" -> Morning(db,app,today) { selected=it;day=today.minusDays(1).toString();page="Nachtragen" }
+                    "Training" -> db[selected]?.let { Feedback(it,app,db,::afterLog) }
+                    "Nachtragen" -> Manual(db,app,day,selected,::afterLog)
+                    "Morgenbericht" -> Morning(db,app,today) { id ->
+                        selected=id
+                        day=db.plan().items("sessions").first { it.str("id")==id }.str("date")
+                        page="Nachtragen"
+                    }
                     "Statistik" -> {
                         Stats(db) {selected=it;page="Training"}
                         Primary("Einheit nachtragen") {day=today.toString();selected="";page="Nachtragen"}
