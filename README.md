@@ -9,11 +9,15 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 3. Über **Freies Training** und die Wahl einer Sportart direkt starten. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
 
+## Persönlicher Coach
+
+Unter **Coach** lassen sich Training und Wochenplanung im Chat besprechen. Der Coach benötigt einen eigenen privaten Dienst. Die [Einrichtung und Kostenkontrolle](docs/COACH.md) beschreiben den optionalen Zugang. Ohne Verbindung funktionieren die lokalen Trainingsfunktionen und der bisherige Planaustausch weiter.
+
 ## Darstellung
 
 Auf Heute, Kalender und Statistik öffnet **HELL** oder **DUNKEL** oben rechts die Auswahl. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
 
-Der Kalender zeigt die Woche von Montag bis Sonntag. Die Gesamtdauer erscheint, wenn alle Abschnitte eine Zeitvorgabe haben. Über **Plan anpassen** gelangst du zum Austausch mit ChatGPT.
+Der Kalender zeigt die Woche von Montag bis Sonntag. Die Gesamtdauer erscheint, wenn alle Abschnitte eine Zeitvorgabe haben. **Plan anpassen** öffnet den Coach. **Heute → Plan und Datenaustausch** öffnet den manuellen Import.
 
 ## Entwicklung
 

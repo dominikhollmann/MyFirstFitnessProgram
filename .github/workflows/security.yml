@@ -33,6 +33,8 @@ jobs:
         include:
           - language: java-kotlin
             mode: manual
+          - language: javascript-typescript
+            mode: none
           - language: actions
             mode: none
     steps:

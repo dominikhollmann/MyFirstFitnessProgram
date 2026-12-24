@@ -36,6 +36,7 @@ abstract class TrainingDb : RoomDatabase() {
 }
 
 class TrainingApp : Application() {
+    internal val coach by lazy { CoachApi(this) }
     val db by lazy { Room.databaseBuilder(this, TrainingDb::class.java, "training.db").build() }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val journal get() = db.journal()
@@ -59,9 +60,16 @@ class TrainingApp : Application() {
         }
     }
 
-    suspend fun accept(raw: String) {
+    suspend fun accept(raw: String,draftKey:String?=null) {
         db.withTransaction {
             val current = JSONObject(journal.get("plan") ?: "{}")
+            if(draftKey!=null) {
+                val draft=JSONObject(journal.get(draftKey) ?: error("Dieser Vorschlag ist nicht mehr verfügbar."))
+                require(draft.getString("raw")==raw)
+                val records=journal.all().associate { it.key to JSONObject(it.data) }
+                records.coachProposal(draft.getJSONObject("answer"),LocalDate.now())
+                journal.remove(draftKey)
+            }
             val new = readPlan(raw, current)
             val id = "version:" + new.str("proposalId")
             require(journal.get(id) == null) { "Dieser Vorschlag wurde bereits verwendet. Bitte einen neuen Vorschlag erstellen." }

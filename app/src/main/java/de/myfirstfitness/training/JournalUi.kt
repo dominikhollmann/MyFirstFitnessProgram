@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,8 +38,26 @@ import java.util.Locale
     Slider(value.coerceAtLeast(0).toFloat(),{update((it+.5f).toInt())},valueRange=0f..10f,steps=9)
 }
 
-@Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:()->Unit) {
-    var effort by rememberSaveable {mutableIntStateOf(s.optInt("effort",-1))}
+@Composable private fun FitScore(value:Int,select:(Int)->Unit) {
+    Text("Wie war die Belastung für dich?")
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        fitLabels.forEachIndexed { index,label ->
+            val chosen=value==index+1
+            Surface(onClick={select(if(chosen) 0 else index+1)},shape=ControlShape,
+                color=if(chosen) LocalBrand.current.accent else MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier=Modifier.weight(1f).semantics { contentDescription=label; selected=chosen }) {
+                Box(Modifier.heightIn(min=48.dp),contentAlignment=Alignment.Center) {
+                    Text(listOf("−−","−","✓","+","++")[index],fontWeight=FontWeight.Bold,
+                        color=if(chosen) LocalBrand.current.onAccent else LocalBrand.current.text)
+                }
+            }
+        }
+    }
+    Note(fitLabels.getOrNull(value-1) ?: "Viel zu leicht  ·  Genau richtig  ·  Viel zu schwer")
+}
+
+@Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:(JSONObject?)->Unit) {
+    var fit by rememberSaveable {mutableIntStateOf(s.optInt("fit"))}
     var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",0))}
     var note by rememberSaveable {mutableStateOf(s.str("note"))}
     var planId by rememberSaveable {mutableStateOf(s.str("planId"))}
@@ -66,7 +85,8 @@ import java.util.Locale
         Text(it.str("name")+" · "+if(it.has("actualReps")) it.str("actualReps")+" ×" else clock(it.optLong("actual")))
     } }
     Block {
-        Score("Anstrengung",effort){effort=it}
+        FitScore(fit){fit=it}
+        if(s.has("effort")) Note("Frühere Anstrengung · "+s.str("effort")+"/10")
         Score("Kniebeschwerden",knees){knees=it}
         OutlinedTextField(note,{note=it},label={Text("Notiz")},modifier=Modifier.fillMaxWidth())
     }
@@ -93,10 +113,11 @@ import java.util.Locale
             return@Primary
         }
         val assigned=choices.find { it.str("id")==planId }
-        app.put("log:"+s.str("id"),corrected.copyJson().put("effort",effort.takeIf {it>=0})
+        val saved=corrected.copyJson().put("fit",fit.takeIf {it>0})
             .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
-            .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan")))
-        close()
+            .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan"))
+        app.put("log:"+s.str("id"),saved)
+        close(saved.takeIf { fit!=s.optInt("fit") })
     }
     TextButton(onClick={deleting=true},modifier=Modifier.fillMaxWidth()) {
         Text("Aufzeichnung löschen",color=MaterialTheme.colorScheme.error)
@@ -104,7 +125,7 @@ import java.util.Locale
     if(deleting) RemovalDialog(false,{deleting=false}) {
         deleting=false
         scope.launch {
-            runCatching { app.erase(s.getString("id")) }.onSuccess { close() }
+            runCatching { app.erase(s.getString("id")) }.onSuccess { close(null) }
                 .onFailure { error="Aufzeichnung konnte nicht gelöscht werden." }
         }
     }
@@ -113,7 +134,7 @@ import java.util.Locale
 internal val minuteInput = Regex("[0-9]*")
 internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
 
-@Composable fun Manual(db:Data,app:TrainingApp,day:String,id:String,close:()->Unit) {
+@Composable fun Manual(db:Data,app:TrainingApp,day:String,id:String,close:(JSONObject?)->Unit) {
     val context = LocalContext.current
     val picker=LocalBrand.current.picker
     val plan=db.plan().items("sessions").find { it.str("id")==id }
@@ -122,7 +143,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     var minutes by rememberSaveable {mutableStateOf("")}
     var km by rememberSaveable {mutableStateOf("")}
     var note by rememberSaveable {mutableStateOf("")}
-    var effort by rememberSaveable {mutableIntStateOf(-1)}
+    var fit by rememberSaveable {mutableIntStateOf(0)}
     var knees by rememberSaveable {mutableIntStateOf(0)}
     var error by remember {mutableStateOf(false)}
     PageTitle("Einheit nachtragen")
@@ -150,7 +171,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         OutlinedTextField(km,{if (distanceInput.matches(it)) km=it},
             label={Text("Kilometer (optional)")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
-        Score("Anstrengung",effort){effort=it}
+        FitScore(fit){fit=it}
         Score("Kniebeschwerden",knees){knees=it}
         OutlinedTextField(note,{note=it},label={Text("Notiz (optional)")},modifier=Modifier.fillMaxWidth())
     }
@@ -164,10 +185,10 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         else {
             val log=newLog(plan ?: JSONObject().put("sport",sport),d)
                 .put("elapsed",duration*60).put("meters",distance?.times(1000))
-                .put("effort",effort.takeIf {it>=0}).put("knees",knees.takeIf {it>=0}).put("manual",true)
+                .put("fit",fit.takeIf {it>0}).put("knees",knees.takeIf {it>=0}).put("manual",true)
                 .put("note",note)
             app.put("log:"+log.str("id"),log)
-            close()
+            close(log)
         }
     }
 }
@@ -202,12 +223,12 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         }
         if(packing.isNotEmpty()) { Head("Packliste");packing.forEach { Text("• $it") } }
     }
-    db.plan().onDay(yesterday).filter { db.forSession(it.str("id"))==null && !db.containsKey("skip:"+it.str("id")) }.forEach { s ->
+    db.unconfirmed(today).forEach { s ->
         Block {
-            Text("Gestern · "+s.title()+" – hast du trainiert?")
+            Text(s.dayLabel()+" · "+s.title()+" – hast du trainiert?")
             TextButton(onClick={manual(s.str("id"))}) { Text("Ja, nachtragen") }
             TextButton(onClick={
-                val log=newLog(s,yesterday).put("pending",true).put("elapsed",null).put("meters",null)
+                val log=newLog(s,LocalDate.parse(s.str("date"))).put("pending",true).put("elapsed",null).put("meters",null)
                 app.put("log:"+log.str("id"),log)
             }) {Text("Ja, auf Messwerte warten")}
             TextButton(onClick={app.put("skip:"+s.str("id"),s)}) { Text("Ausgefallen") }

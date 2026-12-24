@@ -1,0 +1,20 @@
+name = "my-trainer-coach"
+main = "worker.mjs"
+compatibility_date = "2026-03-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[vars]
+CHAT_MODEL = "gpt-5.4-mini"
+PLAN_MODEL = "gpt-5.4"
+
+[[durable_objects.bindings]]
+name = "OWNER"
+class_name = "CoachOwner"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CoachOwner"]

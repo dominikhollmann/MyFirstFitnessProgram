@@ -173,7 +173,7 @@ private fun JSONObject.describeStep() = listOf(str("name"),str("sport"),compactG
     if(has("speedMps")) str("speedMps")+" m/s" else ""
 ).filter(String::isNotBlank).joinToString(" · ")
 
-@Composable private fun Changes(old:JSONObject, new:JSONObject) {
+@Composable internal fun Changes(old:JSONObject, new:JSONObject) {
     val a=old.items("sessions").associateBy { it.str("id") }
     val b=new.items("sessions").associateBy { it.str("id") }
     val groups=(b.keys+a.keys).groupBy { changeKind(a[it],b[it]) }

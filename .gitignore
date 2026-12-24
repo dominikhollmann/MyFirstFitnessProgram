@@ -1,4 +1,7 @@
 /work/
+.wrangler/
+.dev.vars*
+node_modules/
 /.codex-attachments/
 .gradle/
 .kotlin/

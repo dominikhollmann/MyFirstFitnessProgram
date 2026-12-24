@@ -23,6 +23,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Coach budget and API tests
+        run: node --experimental-sqlite --test coach/test/*.test.mjs
       - name: Tests, Lint und Release-APK
         run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease -PtrainingBuild="$GITHUB_RUN_NUMBER" --continue --stacktrace
       - uses: actions/upload-artifact@v7
