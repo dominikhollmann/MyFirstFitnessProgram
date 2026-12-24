@@ -66,7 +66,7 @@ class FlexibleTest {
         assertFalse(log.isTraining())
     }
 
-    @Test fun completionAndExport() {
+    @Test fun completionAndStatus() {
         assertFalse(bike.partial(free(2565)))
         assertTrue(bike.partial(free(2564)))
         val short=bike.copyJson().put("steps",JSONArray().put(JSONObject().put("seconds",120)))
@@ -74,8 +74,8 @@ class FlexibleTest {
         assertTrue(short.partial(free(89)))
         val log=free(2000)
         db.assign(log)
-        val exported=(db+("log:x" to log)).summary().items("activities").single()
-        assertEquals("Teilweise absolviert",exported.str("status"))
+        val history=db+("log:x" to log)
+        assertEquals("Teilweise absolviert",history.status(log))
     }
 
     @Test fun pausedAdvanceAndCorrectedReps() {
@@ -100,7 +100,7 @@ class FlexibleTest {
         assertEquals("Geändert",changeKind(bike,changed))
         val active=read()
         val error=assertThrows(IllegalArgumentException::class.java) {readPlan(plan.toString(),active)}
-        assertTrue(importError(error).contains("bereits aktiv"))
+        assertTrue(error.message.orEmpty().contains("bereits aktiv"))
     }
 
     @Test fun gpsAndCountdown() {

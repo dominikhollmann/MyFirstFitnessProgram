@@ -14,6 +14,7 @@ local.properties
 *.properties.local
 .env*
 *.gpx
+*.mtrain
 *.fit
 *.tcx
 *.db*

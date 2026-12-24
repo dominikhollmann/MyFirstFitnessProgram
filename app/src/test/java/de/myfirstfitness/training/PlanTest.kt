@@ -14,13 +14,6 @@ class PlanTest {
         listOf("-1", "4,5.1", "1e2", "4 km").forEach { assertFalse(distanceInput.matches(it)) }
     }
 
-    @Test fun manualNoteSurvivesSummaryWithoutLocations() {
-        val log = newLog(JSONObject().put("sport","Wandern"), today)
-            .put("manual",true).put("note","Testnotiz")
-        val exported = mapOf("log:test" to log).summary().items("activities").single()
-        assertEquals("Testnotiz",exported.getString("note"))
-    }
-
     @Test fun ambiguousFreeSessionNeedsConfirmation() {
         val p=read(fixture())
         val whenStarted=today.atTime(17,5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -39,9 +32,7 @@ class PlanTest {
         val p=fixture()
         val s=p.items("sessions").first()
         s.put("location",JSONObject().put("latitude",50)).put("until","18:00").put("remind",10)
-        val data=mapOf("plan" to read(p))
-        assertFalse(data.summary().toString().contains("latitude"))
-        assertTrue(data.summary(true).toString().contains("latitude"))
+        read(p)
         assertEquals(listOf(today.atTime(16,50),today.atTime(17,45)),reminderTimes(s))
     }
     private val today=LocalDate.of(2028,2,29)
@@ -102,13 +93,4 @@ class PlanTest {
         assertTrue(turnDue(2500.0,1001,track,0,1001,2500.0))
     }
 
-    @Test fun feedbackInSummaryWithoutCoordinates() {
-        val activity=newLog(JSONObject().put("sport","Laufen"),today).put("nextKnee",2).put("targetLat",50.0)
-        val data=mapOf("log:1" to activity)
-        val s=data.summary().items("activities").single()
-        assertEquals(2,s.getInt("nextKnee"))
-        assertFalse(s.has("targetLat"))
-        assertFalse(s.has("source"))
-        assertTrue(activity.has("targetLat"))
-    }
 }

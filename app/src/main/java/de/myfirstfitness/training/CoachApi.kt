@@ -59,6 +59,11 @@ internal class CoachApi(private val app:TrainingApp) {
     val error=MutableStateFlow("")
     private val lock=Mutex()
 
+    suspend fun <T> whileIdle(block:suspend ()->T):T {
+        check(lock.tryLock()) { "Coach beschäftigt" }
+        try { return block() } finally { lock.unlock() }
+    }
+
     private suspend fun call(path:String,payload:JSONObject,origin:String=prefs.getString("origin","").orEmpty(),
                              auth:String=unseal(origin,prefs.getString("key","").orEmpty())):JSONObject {
         val bytes=payload.toString().toByteArray()

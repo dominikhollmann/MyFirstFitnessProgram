@@ -101,7 +101,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         if(launch=="today") page="Heute"
         screen.value=null
     }
-    LaunchedEffect(db.plan().str("proposalId"),db["reminders"]?.toString(),today) {
+    LaunchedEffect(db.plan().toString(),db["reminders"]?.toString(),today) {
         withContext(Dispatchers.IO) { schedule(ctx,db.plan(),db["reminders"] ?: JSONObject()) }
     }
     LaunchedEffect(Unit) { while(true) { today=LocalDate.now(); delay(30000) } }
@@ -203,7 +203,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                                 PageTitle("Heute")
                             }
                             db.plan().goalLabel(today)?.let { Text(it,Modifier.weight(1f,false),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold) }
-                            IconButton(onClick={page="Austausch"}) { Icon(Icons.Rounded.Sync,"Plan und Datenaustausch") }
                         }
                         if(imported) Notice("Trainingsplan übernommen","Dein Tagesplan wurde aktualisiert.",MessageKind.Success)
                         db["coachNotice"]?.let { notice ->
@@ -256,7 +255,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Block {
                             TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
                             TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
-                            TextButton(onClick={page="Austausch"}) { Text("Plan und Datenaustausch  ›") }
+                            TextButton(onClick={page="Backup"}) {
+                                Text("Datensicherung  ›",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Normal)
+                            }
                         }
                     }
                     "Frei" -> {
@@ -317,8 +318,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Primary("Training starten") { begin(s) }
                         TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
                     }
-                    "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Austausch"},{page="Morgenbericht"}) {imported=true;page="Heute"}
-                    "Austausch" -> Exchange(db,app) {imported=true;page="Heute"}
+                    "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Morgenbericht"}) {imported=true;page="Heute"}
+                    "Backup" -> BackupScreen(app,db,mode)
                     "Training" -> db[selected]?.let { Feedback(it,app,db,::afterLog) }
                     "Nachtragen" -> Manual(db,app,day,selected,::afterLog)
                     "Morgenbericht" -> Morning(db,app,today) { id ->

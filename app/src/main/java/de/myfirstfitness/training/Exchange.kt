@@ -1,6 +1,5 @@
 package de.myfirstfitness.training
 
-import android.content.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,141 +7,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.*
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-fun example(today:LocalDate, base:String):String = """
-{
-  "schemaVersion": 1,
-  "proposalId": "demo-${System.currentTimeMillis()}",
-  "basePlanId": "$base",
-  "sessions": [
-    {"id":"ride-$today","date":"$today","time":"17:00","title":"Radfahren","sport":"Radfahren",
-     "route":"Hin und zurück","drink":20,"steps":[
-     {"name":"Locker einfahren","seconds":600},{"name":"Gleichmäßig fahren","seconds":1500},{"name":"Ausfahren","seconds":600}]},
-    {"id":"strength-$today","date":"$today","time":"19:30","title":"Rumpftraining","sport":"Krafttraining",
-     "steps":[{"name":"Sit-ups","reps":10},{"name":"Pause","seconds":45},{"name":"Plank","seconds":30}]}
-  ]
-}
-""".trimIndent()
-
-@Composable fun Exchange(db:Data,app:TrainingApp,close:()->Unit) {
-    val context=LocalContext.current
-    val clip=context.getSystemService(ClipboardManager::class.java)
-    var raw by remember { mutableStateOf("") }
-    var error by remember {mutableStateOf("")}
-    var proposal by remember {mutableStateOf<JSONObject?>(null)}
-    var gps by remember {mutableStateOf(false)}
-    val scope=rememberCoroutineScope()
-    val base=db.plan().optString("proposalId","initial")
-    fun preview(text:String) {
-        error=""
-        raw=text
-        proposal=runCatching {
-            readPlan(text,db.plan()).also {
-                require(!db.containsKey("version:"+it.str("proposalId"))) {
-                    "Dieser Vorschlag wurde bereits verwendet. Bitte einen neuen Vorschlag erstellen."
-                }
-            }
-        }.onFailure {error=importError(it)}.getOrNull()
-    }
-    val pick=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri!=null) scope.launch {
-            runCatching {
-                val text=withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)!!.bufferedReader().use { reader ->
-                        val output=StringBuilder()
-                        val buffer=CharArray(8192)
-                        while(true) {
-                            val size=reader.read(buffer)
-                            if(size<0) break
-                            output.append(buffer,0,size)
-                            require(output.length<=1_000_000)
-                        }
-                        output.toString()
-                    }
-                }
-                preview(text)
-            }.onFailure {error="Datei nicht lesbar oder zu groß"}
-        }
-    }
-    val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if(uri!=null) scope.launch {
-            error=runCatching {
-                withContext(Dispatchers.IO) {
-                    val snapshot=db.summary(gps)
-                    if(gps) snapshot.put("gpsPoints",JSONArray(app.journal.points().map {
-                        JSONObject().put("session",it.session).put("time",it.stamp).put("lat",it.latitude)
-                            .put("lon",it.longitude).put("altitude",it.altitude).put("accuracy",it.accuracy).put("speed",it.speed)
-                    }))
-                    context.contentResolver.openOutputStream(uri,"wt")!!.bufferedWriter().use { it.write(snapshot.toString(2)) }
-                }
-                "Datei gespeichert"
-            }.getOrElse { "Export fehlgeschlagen" }
-        }
-    }
-    PageTitle("Plan und Austausch")
-
-    if(error.isNotBlank()) {
-        val success=error=="Datei gespeichert"
-        LaunchedEffect(error) { if(success) { delay(4000);error="" } }
-        when {
-            success -> Notice("Export erfolgreich",error,MessageKind.Success)
-            error.contains("bereits") || error.contains("geändert") -> Notice("Plan nicht übernommen",error,MessageKind.Warning)
-            error=="Export fehlgeschlagen" -> Notice(error,"Bitte Speicherort prüfen und erneut versuchen.")
-            else -> Notice("Import fehlgeschlagen",error)
-        }
-    }
-    val p=proposal
-    if(p!=null) {
-        Head("Vorschlag prüfen")
-        Changes(db.plan(),p)
-        Primary("Änderungen übernehmen") {
-            app.scope.launch {
-                runCatching {app.accept(raw)}.onSuccess {close()}.onFailure {error=importError(it)}
-            }
-        }
-        OutlinedButton(shape=ControlShape,onClick={proposal=null;raw=""},modifier=Modifier.fillMaxWidth()) {Text("Ablehnen")}
-    } else {
-        Block {
-            Primary("Plandatei importieren") {error="";pick.launch(arrayOf("application/json","text/*","application/octet-stream"))}
-            OutlinedButton(shape=ControlShape,onClick={preview(clip.primaryClip?.getItemAt(0)?.text?.toString().orEmpty())},modifier=Modifier.fillMaxWidth()) {Text("Aus Zwischenablage einfügen")}
-            if(base=="initial") TextButton(onClick={preview(example(LocalDate.now(),base))}) {Text("Beispielplan für heute ansehen")}
-        }
-        Block {
-            Head("Für ChatGPT")
-            Note("Enthält Plan, Trainingshistorie, Tageschecks und persönliche Rückmeldungen. Nur mit vertrauenswürdigen Diensten teilen.")
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Checkbox(checked=gps,onCheckedChange={gps=it})
-                Text("GPS-Rohdaten einschließen")
-            }
-            OutlinedButton(shape=ControlShape,onClick={error="";export.launch("training-"+LocalDate.now()+".json")},modifier=Modifier.fillMaxWidth()) {Text("Zusammenfassung speichern")}
-        }
-    }
-}
-
-fun importError(e:Throwable):String = when(e) {
-    is java.time.format.DateTimeParseException -> "Datum oder Uhrzeit ungültig. Bitte JJJJ-MM-TT und HH:mm verwenden."
-    is IllegalArgumentException, is IllegalStateException -> e.message?.takeUnless {
-        it=="Failed requirement." || it=="Check failed."
-    } ?: "Ungültiger Plan. Bitte Sportart, Zielwerte und Zeiten prüfen."
-    else -> "Die Datei enthält keinen gültigen Trainingsplan. Öffne den Planvorschlag aus ChatGPT."
-}
 
 private fun same(a:Any?, b:Any?):Boolean = when {
     a is JSONObject && b is JSONObject -> a.length()==b.length() &&
@@ -263,7 +135,7 @@ enum class MessageKind { Error, Warning, Success }
             Icon(icon,null)
             Column {
                 Text(title,fontWeight=FontWeight.Bold)
-                Text(message)
+                if(message.isNotBlank()) Text(message)
             }
         }
     }

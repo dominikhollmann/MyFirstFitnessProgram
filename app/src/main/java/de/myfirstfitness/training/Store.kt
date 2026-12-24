@@ -26,7 +26,14 @@ interface Journal {
     @Query("DELETE FROM Entry WHERE `key`=:key") suspend fun remove(key: String)
     @Query("DELETE FROM Point WHERE session=:id") suspend fun removePoints(id:String)
     @Upsert suspend fun track(point: Point)
-    @Query("SELECT * FROM Point ORDER BY stamp") suspend fun points(): List<Point>
+    @Query("SELECT * FROM Point WHERE rowid > :after ORDER BY rowid LIMIT 1000")
+    suspend fun batch(after:Long): List<Point>
+    @Query("SELECT rowid FROM Point WHERE session=:session AND stamp=:stamp")
+    suspend fun rowId(session:String,stamp:Long):Long
+    @Query("SELECT COUNT(*) FROM Point") suspend fun pointCount():Int
+    @Query("DELETE FROM Point") suspend fun clearPoints()
+    @Query("DELETE FROM Entry WHERE `key` != 'coachBudget'") suspend fun clearEntries()
+    @Insert suspend fun insertPoints(points:List<Point>)
     @Query("SELECT * FROM Point WHERE session=:id ORDER BY stamp") suspend fun route(id: String): List<Point>
 }
 
@@ -60,16 +67,14 @@ class TrainingApp : Application() {
         }
     }
 
-    suspend fun accept(raw: String,draftKey:String?=null) {
+    suspend fun accept(raw: String,draftKey:String) {
         db.withTransaction {
             val current = JSONObject(journal.get("plan") ?: "{}")
-            if(draftKey!=null) {
-                val draft=JSONObject(journal.get(draftKey) ?: error("Dieser Vorschlag ist nicht mehr verfügbar."))
-                require(draft.getString("raw")==raw)
-                val records=journal.all().associate { it.key to JSONObject(it.data) }
-                records.coachProposal(draft.getJSONObject("answer"),LocalDate.now())
-                journal.remove(draftKey)
-            }
+            val draft=JSONObject(journal.get(draftKey) ?: error("Dieser Vorschlag ist nicht mehr verfügbar."))
+            require(draft.getString("raw")==raw)
+            val records=journal.all().associate { it.key to JSONObject(it.data) }
+            records.coachProposal(draft.getJSONObject("answer"),LocalDate.now())
+            journal.remove(draftKey)
             val new = readPlan(raw, current)
             val id = "version:" + new.str("proposalId")
             require(journal.get(id) == null) { "Dieser Vorschlag wurde bereits verwendet. Bitte einen neuen Vorschlag erstellen." }
@@ -83,39 +88,6 @@ typealias Data = Map<String, JSONObject>
 fun Context.training() = applicationContext as TrainingApp
 fun Data.plan() = get("plan") ?: JSONObject()
 fun Data.logs() = filterKeys { it.startsWith("log:") }.values.sortedByDescending { it.optLong("started") }
-private val locationFields = setOf("lat","lon","lng","latitude","longitude","targetlat","targetlon",
-    "gps","gpspoints","coordinates","location","locations","track","polyline")
-private fun withoutLocations(value:Any):Any = when(value) {
-    is JSONObject -> JSONObject().also { clean ->
-        value.keys().forEach { k ->
-            if(k.lowercase() !in locationFields) clean.put(k,withoutLocations(value.get(k)))
-        }
-    }
-    is JSONArray -> JSONArray().also { clean ->
-        for(i in 0 until value.length()) clean.put(withoutLocations(value.get(i)))
-    }
-    else -> value
-}
-
-fun Data.summary(raw: Boolean = false): JSONObject {
-    val out = JSONObject().put("schemaVersion",1).put("basePlanId",plan().optString("proposalId","initial"))
-        .put("plan",plan()).put("preferences",get("profile"))
-    val history = logs().map { l ->
-        val s = l.copyJson().put("status", status(l))
-        if (!raw) {
-            s.remove("gps")
-            s.remove("targetLat")
-            s.remove("targetLon")
-            s.remove("source")
-            s.remove("assignedPlan")
-        }
-        s
-    }
-    out.put("activities",JSONArray(history)).put("checks",JSONObject(filterKeys { it.startsWith("check:") }))
-    out.put("skipped",JSONArray(filterKeys { it.startsWith("skip:") }.values.toList()))
-    return if(raw) out else withoutLocations(out) as JSONObject
-}
-
 fun newLog(s: JSONObject, day: LocalDate = LocalDate.now()): JSONObject =
     JSONObject().put("id",UUID.randomUUID().toString()).put("date",day.toString())
         .put("started",System.currentTimeMillis()).put("sport",s.str("sport"))
