@@ -8,7 +8,9 @@ plugins {
 
 android {
     namespace = "de.myfirstfitness.training"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "de.myfirstfitness.training"
         minSdk = 30
