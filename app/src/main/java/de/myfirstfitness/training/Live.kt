@@ -34,8 +34,9 @@ import java.util.Locale
     val x=s.currentStep()
     val paused=s.optBoolean("paused")
     val done=s.optBoolean("complete")
-    Head(s.title())
-    Surface(color=pine,contentColor=Color.White,shape=RoundedCornerShape(14.dp)) {
+    PageTitle(s.title())
+    val accent=LocalBrand.current.sport(x?.str("sport").orEmpty().ifBlank { s.str("sport") })
+    Surface(shape=CardShape) {
         Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(when {
                 done -> "Alle Abschnitte abgeschlossen"
@@ -50,7 +51,7 @@ import java.util.Locale
                 x?.has("meters")==true -> (x.optLong("meters")-s.optDouble("meters")+s.optDouble("startMeters",0.0)).toInt().coerceAtLeast(0).toString()+" m"
                 else -> clock(s.optLong("elapsed"))
             }
-            Text(value,fontSize=48.sp,fontWeight=FontWeight.Bold)
+            Text(value,style=MaterialTheme.typography.displaySmall)
             if(x?.has("low")==true) Text("Ziel "+x.str("low")+"–"+x.str("high")+" bpm · Kein Pulssignal")
             Text("Gesamt  "+clock(s.optLong("elapsed"))+if(s.optBoolean("gps")) "   ·   "+s.distance()
                 else if(s.optBoolean("gpsEnabled")) " · Suche GPS" else " · Ohne GPS")
@@ -60,14 +61,14 @@ import java.util.Locale
     val next=if(x?.has("reps")==true)"Satz bestätigen" else "Nächster Abschnitt"
     when {
         done -> Primary("Training beenden") {confirm=true}
-        paused && x!=null -> OutlinedButton(onClick={cmd("next")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text(next)}
+        paused && x!=null -> OutlinedButton(shape=ControlShape,onClick={cmd("next")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text(next)}
         paused -> Primary("Fortsetzen") {cmd("resume")}
         x==null -> Primary("Pause") {cmd("pause")}
         else -> Primary(next) {cmd("next")}
     }
     if(x!=null) {
         if(paused) Primary("Fortsetzen") {cmd("resume")}
-        else OutlinedButton(onClick={cmd("pause")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text("Pause")}
+        else OutlinedButton(shape=ControlShape,onClick={cmd("pause")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text("Pause")}
     }
     if(s.optInt("index")>0) TextButton(onClick={cmd("previous")}) {
         Icon(Icons.Rounded.Undo,null)
@@ -78,14 +79,14 @@ import java.util.Locale
         Note("Letzter Satz · "+last.str("name"))
         Row(verticalAlignment=Alignment.CenterVertically) {
             FilledTonalButton(onClick={cmd("adjust","-1")},enabled=last.optInt("actualReps")>0,
-                shape=RoundedCornerShape(10.dp),modifier=Modifier.heightIn(min=52.dp)) {Text("−1",fontSize=20.sp)}
+                shape=ControlShape,modifier=Modifier.heightIn(min=52.dp)) {Text("−1",fontSize=20.sp)}
             Text(last.str("actualReps")+" ×",Modifier.weight(1f),fontSize=30.sp,
                 fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-            FilledTonalButton(onClick={cmd("adjust","1")},shape=RoundedCornerShape(10.dp),
+            FilledTonalButton(onClick={cmd("adjust","1")},shape=ControlShape,
                 modifier=Modifier.heightIn(min=52.dp)) {Text("+1",fontSize=20.sp)}
         }
     }
-    if(!done) OutlinedButton(onClick={confirm=true},modifier=Modifier.fillMaxWidth()) {Text("Training beenden")}
+    if(!done) OutlinedButton(shape=ControlShape,onClick={confirm=true},modifier=Modifier.fillMaxWidth()) {Text("Training beenden")}
     if(x!=null && (x.str("name") in exercises || x.has("reps"))) {
         ExerciseGuide(x.str("name"))
         TextButton(onClick={choose=!choose}) { Text("Übung austauschen") }

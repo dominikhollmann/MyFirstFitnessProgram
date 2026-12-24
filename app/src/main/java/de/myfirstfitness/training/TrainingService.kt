@@ -89,7 +89,7 @@ class TrainingService : Service(), LocationListener {
             Intent(this,TrainingService::class.java).setAction(cmd),flags)
         val x = s.currentStep()
         val left = if(x?.has("seconds")==true) " · noch " + clock((x.optLong("seconds")-s.phaseTime()).coerceAtLeast(0)) else ""
-        val builder=Notification.Builder(this,"active").setSmallIcon(android.R.drawable.ic_media_play)
+        val builder=Notification.Builder(this,"active").setSmallIcon(R.drawable.notification_runner)
             .setContentTitle((if(paused) "Pausiert · " else "")+(x?.str("name") ?: s.title())+left)
             .setContentText(clock(s.optLong("elapsed"))+" · "+s.distance())
             .setOnlyAlertOnce(true).setOngoing(true)

@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">My TrAIner</string>
+    <color name="night_blue">#091B30</color>
+    <color name="launch_background">#F2F6F9</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <style name="PickerLight" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#006E65</item>
+    </style>
+    <style name="PickerDark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#26E5CE</item>
+    </style>
+</resources>

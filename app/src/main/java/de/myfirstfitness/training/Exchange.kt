@@ -96,7 +96,7 @@ fun example(today:LocalDate, base:String):String = """
             }.getOrElse { "Export fehlgeschlagen" }
         }
     }
-    Head("Plan und Austausch")
+    PageTitle("Plan und Austausch")
 
     if(error.isNotBlank()) {
         val success=error=="Datei gespeichert"
@@ -117,11 +117,11 @@ fun example(today:LocalDate, base:String):String = """
                 runCatching {app.accept(raw)}.onSuccess {close()}.onFailure {error=importError(it)}
             }
         }
-        OutlinedButton(onClick={proposal=null;raw=""},modifier=Modifier.fillMaxWidth()) {Text("Ablehnen")}
+        OutlinedButton(shape=ControlShape,onClick={proposal=null;raw=""},modifier=Modifier.fillMaxWidth()) {Text("Ablehnen")}
     } else {
         Block {
             Primary("Plandatei importieren") {error="";pick.launch(arrayOf("application/json","text/*","application/octet-stream"))}
-            OutlinedButton(onClick={preview(clip.primaryClip?.getItemAt(0)?.text?.toString().orEmpty())},modifier=Modifier.fillMaxWidth()) {Text("Aus Zwischenablage einfügen")}
+            OutlinedButton(shape=ControlShape,onClick={preview(clip.primaryClip?.getItemAt(0)?.text?.toString().orEmpty())},modifier=Modifier.fillMaxWidth()) {Text("Aus Zwischenablage einfügen")}
             if(base=="initial") TextButton(onClick={preview(example(LocalDate.now(),base))}) {Text("Beispielplan für heute ansehen")}
         }
         Block {
@@ -131,7 +131,7 @@ fun example(today:LocalDate, base:String):String = """
                 Checkbox(checked=gps,onCheckedChange={gps=it})
                 Text("GPS-Rohdaten einschließen")
             }
-            OutlinedButton(onClick={error="";export.launch("training-"+LocalDate.now()+".json")},modifier=Modifier.fillMaxWidth()) {Text("Zusammenfassung speichern")}
+            OutlinedButton(shape=ControlShape,onClick={error="";export.launch("training-"+LocalDate.now()+".json")},modifier=Modifier.fillMaxWidth()) {Text("Zusammenfassung speichern")}
         }
     }
 }
@@ -197,8 +197,8 @@ private fun JSONObject.describeStep() = listOf(str("name"),str("sport"),compactG
             Block {
                 val color=when(kind) {
                     "Entfernt" -> MaterialTheme.colorScheme.error
-                    "Geändert" -> if(isSystemInDarkTheme()) Color(0xFFFFBB6C) else Color(0xFF924900)
-                    "Verschoben" -> if(isSystemInDarkTheme()) Color(0xFF9FCFFF) else Color(0xFF1257A0)
+                    "Geändert" -> LocalBrand.current.warning
+                    "Verschoben" -> LocalBrand.current.swim
                     "Unverändert" -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.primary
                 }
@@ -255,11 +255,10 @@ enum class MessageKind { Error, Warning, Success }
     val scheme=MaterialTheme.colorScheme
     val (bg,fg,icon)=when(kind) {
         MessageKind.Error -> Triple(scheme.errorContainer,scheme.onErrorContainer,Icons.Rounded.Error)
-        MessageKind.Warning -> if(isSystemInDarkTheme()) Triple(Color(0xFF543811),Color(0xFFFFDFAC),Icons.Rounded.Warning)
-            else Triple(Color(0xFFFFEBCF),Color(0xFF703900),Icons.Rounded.Warning)
-        MessageKind.Success -> Triple(scheme.secondaryContainer,scheme.onSecondaryContainer,Icons.Rounded.CheckCircle)
+        MessageKind.Warning -> Triple(LocalBrand.current.tint(LocalBrand.current.warning),LocalBrand.current.warning,Icons.Rounded.Warning)
+        MessageKind.Success -> Triple(LocalBrand.current.tint(LocalBrand.current.success),LocalBrand.current.success,Icons.Rounded.CheckCircle)
     }
-    Surface(Modifier.fillMaxWidth().semantics { liveRegion=LiveRegionMode.Polite },color=bg,contentColor=fg,shape=RoundedCornerShape(10.dp)) {
+    Surface(Modifier.fillMaxWidth().semantics { liveRegion=LiveRegionMode.Polite },color=bg,contentColor=fg,shape=ControlShape) {
         Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             Icon(icon,null)
             Column {

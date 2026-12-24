@@ -91,7 +91,7 @@ class ReminderWorker(private val ctx:Context, params:WorkerParameters):Coroutine
         val id=(key+expected).hashCode()
         val open=PendingIntent.getActivity(ctx,id,Intent(ctx,MainActivity::class.java).setAction(if(key.isEmpty()) "morning" else "today"),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        nm.notify(id,Notification.Builder(ctx,"plan").setSmallIcon(android.R.drawable.ic_menu_today)
+        nm.notify(id,Notification.Builder(ctx,"plan").setSmallIcon(R.drawable.notification_runner)
             .setContentTitle(heading).setContentText(body).setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(open).setAutoCancel(true).build())
         return Result.success()
@@ -100,6 +100,7 @@ class ReminderWorker(private val ctx:Context, params:WorkerParameters):Coroutine
 
 @Composable fun ReminderOptions(app:TrainingApp,db:Data) {
     val context=LocalContext.current
+    val picker=LocalBrand.current.picker
     val prefs=db["reminders"] ?: JSONObject()
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var expanded by remember { mutableStateOf(false) }
@@ -116,7 +117,7 @@ class ReminderWorker(private val ctx:Context, params:WorkerParameters):Coroutine
                     val time=prefs.str(d.name)
                     fun pickTime() {
                         val initial=LocalTime.parse(time.ifBlank { prefs.optString("last_"+d.name,"07:00") })
-                        android.app.TimePickerDialog(context,{ _,h,m ->
+                        android.app.TimePickerDialog(context,picker,{ _,h,m ->
                             app.put("reminders",prefs.copyJson().put(d.name,LocalTime.of(h,m).toString()))
                         },initial.hour,initial.minute,true).show()
                     }
