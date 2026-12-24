@@ -1,4 +1,4 @@
-# MyFirstFitnessProgram
+# My TrAIner
 
 Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional. Die App hat keinen fest eingebauten Zielort und keinen voreingestellten persönlichen Trainingsplan.
 
@@ -8,6 +8,12 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 2. Unter **Heute → Plan und Datenaustausch** einen Beispielplan für den heutigen Tag ansehen oder einen eigenen [Plan importieren](docs/PLAN.md). Der Vorschlag wird erst nach Bestätigung aktiv.
 3. Über **Freies Training** und die Wahl einer Sportart direkt starten. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
+
+## Darstellung
+
+Auf Heute, Kalender und Statistik öffnet **HELL** oder **DUNKEL** oben rechts die Auswahl. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
+
+Der Kalender zeigt die Woche von Montag bis Sonntag. Die Gesamtdauer erscheint, wenn alle Abschnitte eine Zeitvorgabe haben. Über **Plan anpassen** gelangst du zum Austausch mit ChatGPT.
 
 ## Entwicklung
 

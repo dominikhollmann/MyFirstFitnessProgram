@@ -11,7 +11,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,33 +35,51 @@ private val navigation = listOf("Heute","Kalender","Statistik")
 private val symbols = listOf(Icons.Rounded.DirectionsBike, Icons.Rounded.DirectionsRun,
     Icons.Rounded.Pool, Icons.Rounded.FitnessCenter, Icons.Rounded.SwapHoriz,
     Icons.Rounded.Landscape, Icons.Rounded.Hiking, Icons.Rounded.Sports)
-private val hues = listOf(0xFF18A774,0xFFEE7737,0xFF2987DF,0xFF9964DE,0xFFDEA510,0xFF896457,0xFF368D82,0xFF6D82A0)
 val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Locale.GERMAN)
-val accent = Color(0xFFA3F5BD)
-val pine = Color(0xFF113B33)
 
 @Composable fun Block(content: @Composable ColumnScope.()->Unit) {
-    Surface(Modifier.fillMaxWidth(), shape=RoundedCornerShape(14.dp)) {
-        Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(9.dp),content=content)
+    Surface(Modifier.fillMaxWidth(), shape=CardShape) {
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
-@Composable fun Head(t: String) = Text(t,fontSize=21.sp,fontWeight=FontWeight.Bold)
-@Composable fun Note(t: String) = Text(t,fontSize=13.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-@Composable fun Primary(t: String, enabled:Boolean=true, onClick:()->Unit) {
-    Button(onClick,Modifier.fillMaxWidth().heightIn(min=50.dp),enabled=enabled,shape=RoundedCornerShape(10.dp)) { Text(t) }
+@Composable fun PageTitle(t:String) = Text(t,style=MaterialTheme.typography.headlineLarge)
+@Composable fun Head(t:String) = Text(t,style=MaterialTheme.typography.titleLarge)
+@Composable fun Note(t:String) = Text(t,style=MaterialTheme.typography.bodyMedium,color=LocalBrand.current.muted)
+@Composable fun Primary(t:String, enabled:Boolean=true, onClick:()->Unit) {
+    val source=remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val accent=LocalBrand.current.accent
+    val ring=Modifier.drawBehind {
+        if(focused) {
+            val outset=4.5.dp.toPx()
+            drawRoundRect(accent,Offset(-outset,-outset),Size(size.width+2*outset,size.height+2*outset),
+                CornerRadius(16.5.dp.toPx()),style=Stroke(3.dp.toPx()))
+        }
+    }
+    Button(onClick,Modifier.fillMaxWidth().then(ring).heightIn(min=48.dp),
+        interactionSource=source,enabled=enabled,shape=ControlShape) { Text(t) }
 }
-@Composable fun SportRow(sport:String, title:String, sub:String, action:()->Unit) {
-    val index=sports.indexOf(sport).let { if(it<0) 7 else it }
-    val tint=Color(hues[index])
-    Row(Modifier.fillMaxWidth().clickable(onClick=action).heightIn(min=54.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Icon(symbols[index],null,Modifier.background(tint.copy(alpha=.12f),RoundedCornerShape(11.dp)).padding(9.dp),tint=tint)
-        Column(Modifier.weight(1f)) { Text(title,fontWeight=FontWeight.SemiBold); if(sub.isNotBlank()) Note(sub) }
-        Icon(Icons.Rounded.ChevronRight,null)
+
+@Composable fun SportRow(sport:String, title:String, sub:String, value:String="", action:()->Unit) {
+    val tint=LocalBrand.current.sport(sport)
+    Surface(onClick=action,modifier=Modifier.fillMaxWidth(),shape=CardShape) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact=maxWidth<340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
+            Row(Modifier.fillMaxWidth().heightIn(min=66.dp).padding(start=12.dp,end=16.dp,top=10.dp,bottom=10.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(5.dp,40.dp).background(tint,RoundedCornerShape(3.dp)))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(title,style=MaterialTheme.typography.titleMedium,color=tint)
+                    if(sub.isNotBlank()) Note(sub)
+                    if(compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
+                }
+                if(!compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
-@Composable fun TrainingHome() {
+@Composable fun TrainingHome(mode:Appearance,selectMode:(Appearance)->Unit) {
     val ctx=LocalContext.current
     val app=ctx.training()
     val update=rememberUpdate()
@@ -138,19 +162,20 @@ val pine = Color(0xFF113B33)
         }
     }) { inset ->
         key(if(active!=null)"live" else page) {
-            Column(Modifier.padding(inset).fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement=Arrangement.spacedBy(13.dp)) {
+            Column(Modifier.padding(inset).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(active!=null) {
                     Active(active)
                     return@Column
                 }
-                if(page !in navigation) TextButton(onClick={page="Heute"}) { Text("‹  Heute") }
+                if(page in navigation) BrandHeader(mode,selectMode)
+                else TextButton(onClick={page="Heute"}) { Text("‹  Heute") }
                 when(page) {
                     "Heute" -> {
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Note(today.format(fullDate))
-                                Text("Heute",fontSize=30.sp,fontWeight=FontWeight.Bold)
+                                PageTitle("Heute")
                             }
                             db.plan().goalLabel(today)?.let { Text(it,Modifier.weight(1f,false),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold) }
                             IconButton(onClick={page="Austausch"}) { Icon(Icons.Rounded.Sync,"Plan und Datenaustausch") }
@@ -168,24 +193,23 @@ val pine = Color(0xFF113B33)
                                 Primary("Wieder öffnen") { begin(old.copyJson().put("paused",true)) }
                             }
                         } else {
-                            Surface(color=pine,contentColor=Color.White,shape=RoundedCornerShape(10.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(19.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                                    Row(verticalAlignment=Alignment.CenterVertically) {
-                                        Text(if(next!=null)"ALS NÄCHSTES  ·  "+next.slot() else "DEIN TAG",
-                                            Modifier.weight(1f),fontSize=12.sp,color=accent,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
-                                        Icon(if(next==null) Icons.Rounded.Bolt else symbols[sports.indexOf(next.str("sport")).coerceAtLeast(0)],null,Modifier.size(33.dp),tint=accent)
-                                    }
-                                    Text(next?.title() ?: if(list.isEmpty())"Kein Training geplant" else "Keine offenen Einheiten",
-                                        fontWeight=FontWeight.Bold,fontSize=25.sp)
-                                    if(next!=null) Text(next.str("sport")+" · "+next.targetLabel())
-                                    if(next!=null) db.timing(next).label.takeIf(String::isNotBlank)?.let { Text(it,color=accent) }
-                                    Button(onClick={if(next==null)page="Frei" else begin(next)},Modifier.fillMaxWidth().heightIn(min=50.dp),
-                                        colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=pine),shape=RoundedCornerShape(12.dp)) {
-                                        Icon(Icons.Rounded.PlayArrow,null);Text(if(next==null)"Freies Training" else "Training starten")
-                                    }
+                            Block {
+                                val tint=LocalBrand.current.sport(next?.str("sport").orEmpty())
+                                Row(verticalAlignment=Alignment.CenterVertically) {
+                                    Text(if(next!=null)"ALS NÄCHSTES  ·  "+next.slot() else "DEIN TAG",
+                                        Modifier.weight(1f),style=MaterialTheme.typography.labelMedium,color=tint)
+                                    Icon(if(next==null) Icons.Rounded.Bolt else symbols[sports.indexOf(next.str("sport")).coerceAtLeast(0)],null,Modifier.size(28.dp),tint=tint)
+                                }
+                                Head(next?.title() ?: if(list.isEmpty())"Kein Training geplant" else "Keine offenen Einheiten")
+                                if(next!=null) {
+                                    Note(listOf(next.str("sport").takeUnless { it==next.title() },next.displayTarget()).filterNotNull().joinToString(" · "))
+                                    db.timing(next).label.takeIf(String::isNotBlank)?.let { Text(it,color=LocalBrand.current.warning) }
+                                }
+                                Primary(if(next==null)"Freies Training" else "Training starten") {
+                                    if(next==null)page="Frei" else begin(next)
                                 }
                             }
-                            if(next!=null) OutlinedButton(onClick={page="Frei"},modifier=Modifier.fillMaxWidth()) { Text("+ Freies Training") }
+                            if(next!=null) OutlinedButton(shape=ControlShape,onClick={page="Frei"},modifier=Modifier.fillMaxWidth()) { Text("+ Freies Training") }
                         }
                         if(list.isNotEmpty()) Head("Tagesplan")
                         DayList(db,today,::details) { selected=it;page="Training" }
@@ -196,17 +220,27 @@ val pine = Color(0xFF113B33)
                         }
                     }
                     "Frei" -> {
-                        Head("Freies Training")
+                        PageTitle("Freies Training")
                         Note("Mit der Auswahl beginnt die Aufzeichnung.")
                         val recent=db.logs().firstOrNull { it.str("sport") in sports && it.str("sport")!="Wechsel" }?.str("sport") ?: "Laufen"
                         Primary("$recent starten") { begin(JSONObject().put("sport",recent)) }
-                        Block { sports.filter { it!="Wechsel" && it!=recent }.forEach { sport ->
+                        sports.filter { it!="Wechsel" && it!=recent }.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
-                        } }
+                        }
                     }
                     "Kalender" -> {
                         val date=LocalDate.parse(day)
-                        Head("Kalender")
+                        val week=db.plan().weekOf(date)
+                        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            PageTitle("Deine Woche")
+                            Text(weekSummary(week),color=LocalBrand.current.muted)
+                        }
+                        week.forEach { session ->
+                            SportRow(session.str("sport"),session.str("sport"),session.weekSubtitle(),session.displayTarget()) {
+                                details(session)
+                            }
+                        }
+                        Primary("Plan anpassen") { page="Austausch" }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             IconButton(onClick={day=date.minusWeeks(1).toString()}) { Icon(Icons.Rounded.ChevronLeft,"Vorige Woche") }
                             Text(date.format(DateTimeFormatter.ofPattern("MMMM yyyy",Locale.GERMAN)),Modifier.weight(1f))
@@ -229,12 +263,11 @@ val pine = Color(0xFF113B33)
                         Head(date.format(fullDate))
                         DayList(db,date,::details) {selected=it;page="Training"}
                         if(!date.isAfter(today)) {
-                            Primary("Einheit nachtragen") { selected="";page="Nachtragen" }
-                            TextButton(onClick={page="Austausch"}) { Text("Plan importieren") }
-                        } else Primary("Plan importieren") { page="Austausch" }
+                            OutlinedButton(shape=ControlShape,onClick={selected="";page="Nachtragen"},modifier=Modifier.fillMaxWidth()) { Text("Einheit nachtragen") }
+                        }
                     }
                     "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { s ->
-                        Head(s.title())
+                        PageTitle(s.title())
                         Note(s.dayLabel()+" · "+s.slot()+" · "+s.str("sport"))
                         db.timing(s).label.takeIf(String::isNotBlank)?.let { Note(it) }
                         Block { s.steps().forEach { x ->
@@ -263,16 +296,14 @@ val pine = Color(0xFF113B33)
     val ids=sessions.map { it.str("id") }
     val logs=db.logs().filter { it.str("date")==day.toString() && it.str("planId") !in ids }
     if(sessions.isEmpty() && logs.isEmpty()) return
-    Block {
-        sessions.forEach { s ->
-            val activity=db.forSession(s.str("id"))
-            val status=when {
-                activity!=null -> db.status(activity)
-                db.containsKey("skip:"+s.str("id")) -> "Ausgefallen"
-                else -> "Geplant"
-            }
-            SportRow(s.str("sport"),s.title(),listOf(s.slot(),s.targetLabel(),status,if(activity==null)db.timing(s).label else "").filter(String::isNotBlank).joinToString(" · ")) { if(activity!=null) log("log:"+activity.str("id")) else details(s) }
+    sessions.forEach { s ->
+        val activity=db.forSession(s.str("id"))
+        val status=when {
+            activity!=null -> db.status(activity)
+            db.containsKey("skip:"+s.str("id")) -> "Ausgefallen"
+            else -> "Geplant"
         }
-        logs.forEach { s -> SportRow(s.str("sport"),s.title(),"✓ "+clock(s.optLong("elapsed"))) {log("log:"+s.str("id"))} }
+        SportRow(s.str("sport"),s.title(),listOf(s.slot(),s.displayTarget(),status,if(activity==null)db.timing(s).label else "").filter(String::isNotBlank).joinToString(" · ")) { if(activity!=null) log("log:"+activity.str("id")) else details(s) }
     }
+    logs.forEach { s -> SportRow(s.str("sport"),s.title(),"✓ "+clock(s.optLong("elapsed"))) {log("log:"+s.str("id"))} }
 }

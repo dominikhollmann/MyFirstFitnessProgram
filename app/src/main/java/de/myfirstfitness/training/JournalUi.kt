@@ -31,7 +31,7 @@ import java.util.Locale
 @Composable fun Score(label:String,value:Int,update:(Int)->Unit) {
     Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.heightIn(min=48.dp)) {
         Text(label,Modifier.weight(1f))
-        OutlinedButton(onClick={update(0)},contentPadding=PaddingValues(horizontal=12.dp)) { Text("0 setzen") }
+        OutlinedButton(shape=ControlShape,onClick={update(0)},contentPadding=PaddingValues(horizontal=12.dp)) { Text("0 setzen") }
         Text(if(value<0) "offen" else "$value / 10",Modifier.width(68.dp))
     }
     Slider(value.coerceAtLeast(0).toFloat(),{update((it+.5f).toInt())},valueRange=0f..10f,steps=9)
@@ -53,7 +53,7 @@ import java.util.Locale
     val choices=db.candidates(s)
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
-    Head(s.title())
+    PageTitle(s.title())
     Note(s.str("date")+" · "+clock(s.optLong("elapsed"))+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
     TextButton(onClick={editing=!editing;error=""}) {Text(if(editing) "Änderungen an Messwerten verwerfen" else "Dauer und Strecke bearbeiten")}
     if(editing) Block {
@@ -115,6 +115,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
 
 @Composable fun Manual(db:Data,app:TrainingApp,day:String,id:String,close:()->Unit) {
     val context = LocalContext.current
+    val picker=LocalBrand.current.picker
     val plan=db.plan().items("sessions").find { it.str("id")==id }
     var sport by rememberSaveable {mutableStateOf(plan?.str("sport") ?: "Laufen")}
     var date by rememberSaveable {mutableStateOf(day)}
@@ -124,7 +125,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     var effort by rememberSaveable {mutableIntStateOf(-1)}
     var knees by rememberSaveable {mutableIntStateOf(0)}
     var error by remember {mutableStateOf(false)}
-    Head("Einheit nachtragen")
+    PageTitle("Einheit nachtragen")
     Block {
         if(plan==null) Row(Modifier.horizontalScroll(rememberScrollState())) {
             sports.forEach { n -> FilterChip(sport==n,{sport=n},{Text(n)},Modifier.padding(end=5.dp)) }
@@ -132,8 +133,8 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         val selected = LocalDate.parse(date)
         val dateLabel = selected.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
         if (plan != null) Text("Datum · $dateLabel")
-        else OutlinedButton(onClick = {
-            DatePickerDialog(context, { _, year, month, dayOfMonth ->
+        else OutlinedButton(shape=ControlShape,onClick = {
+            DatePickerDialog(context,picker, { _, year, month, dayOfMonth ->
                 date = LocalDate.of(year, month + 1, dayOfMonth).toString()
             }, selected.year, selected.monthValue - 1, selected.dayOfMonth).apply {
                 datePicker.maxDate = System.currentTimeMillis()
@@ -176,7 +177,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     val key="check:$today"
     val check=db[key] ?: JSONObject()
     val sessions=db.plan().onDay(today)
-    Head("Morgenbericht")
+    PageTitle("Morgenbericht")
     Note(today.format(fullDate))
     ReminderOptions(app,db)
     Block {
@@ -238,10 +239,10 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
 @Composable fun Stats(db:Data,open:(String)->Unit) {
     var mode by rememberSaveable {mutableIntStateOf(0)}
     val logs=db.logs().filter { mode==0 || it.isTraining()==(mode==1) }
-    Head("Statistik")
+    PageTitle("Statistik")
     Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         listOf("Gesamt","Mit Plan","Ohne Plan").forEachIndexed { index,name ->
-            FilterChip(mode==index,{mode=index},{Text(name)})
+            FilterChip(mode==index,{mode=index},{Text(name,style=MaterialTheme.typography.labelMedium)})
         }
     }
     val start=LocalDate.now().minusDays(6)
@@ -261,5 +262,5 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     Head("Verlauf")
     if(logs.isNotEmpty()) Note("Zum Bearbeiten oder Löschen eine Aktivität antippen.")
     if(logs.isEmpty()) Note("Noch keine passenden Aktivitäten.")
-    logs.forEach { s -> Block { SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else clock(s.optLong("elapsed"))+" · "+db.status(s)) {open("log:"+s.str("id"))} } }
+    logs.forEach { s -> SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else clock(s.optLong("elapsed"))+" · "+db.status(s)) {open("log:"+s.str("id"))} }
 }
