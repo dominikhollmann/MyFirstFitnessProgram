@@ -51,7 +51,7 @@ jobs:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.mode }}
       - if: matrix.mode == 'manual'
-        run: ./gradlew --no-daemon --no-build-cache assembleDebug
+        run: ./gradlew --no-daemon --no-build-cache -PcodeqlBuild=true assembleDebug
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           category: /language:${{ matrix.language }}
