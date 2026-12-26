@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +46,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
 @Composable fun PageTitle(t:String) = Text(t,style=MaterialTheme.typography.headlineLarge)
 @Composable fun Head(t:String) = Text(t,style=MaterialTheme.typography.titleLarge)
 @Composable fun Note(t:String) = Text(t,style=MaterialTheme.typography.bodyMedium,color=LocalBrand.current.muted)
-@Composable fun Primary(t:String, enabled:Boolean=true, onClick:()->Unit) {
+@Composable fun Primary(t:String, enabled:Boolean=true, icon:ImageVector?=null, onClick:()->Unit) {
     val source=remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val accent=LocalBrand.current.accent
@@ -57,10 +58,25 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         }
     }
     Button(onClick,Modifier.fillMaxWidth().then(ring).heightIn(min=48.dp),
-        interactionSource=source,enabled=enabled,shape=ControlShape) { Text(t) }
+        interactionSource=source,enabled=enabled,shape=ControlShape) {
+        if(icon!=null) {
+            Icon(icon,null)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(t)
+    }
 }
 
-@Composable fun SportRow(sport:String, title:String, sub:String, value:String="", completed:Boolean=false, action:()->Unit) {
+@Composable private fun HomeAction(icon:ImageVector,label:String,action:()->Unit) {
+    TextButton(onClick=action,modifier=Modifier.fillMaxWidth(),shape=ControlShape) {
+        Icon(icon,null)
+        Spacer(Modifier.width(12.dp))
+        Text(label,Modifier.weight(1f))
+        Icon(Icons.Rounded.ChevronRight,null)
+    }
+}
+
+@Composable internal fun SportRow(sport:String, title:String, sub:String, value:String="", mark:DayMark?=null, action:()->Unit) {
     val tint=LocalBrand.current.sport(sport)
     Surface(onClick=action,modifier=Modifier.fillMaxWidth(),shape=CardShape) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -73,7 +89,12 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     if(sub.isNotBlank()) Note(sub)
                     if(compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
                 }
-                if(completed) Icon(Icons.Rounded.CheckCircle,"Erledigt",tint=LocalBrand.current.accent)
+                when(mark) {
+                    DayMark.COMPLETE -> Icon(Icons.Rounded.CheckCircle,"Erledigt",tint=LocalBrand.current.accent)
+                    DayMark.PARTIAL -> Icon(Icons.Rounded.Contrast,null,tint=LocalBrand.current.warning)
+                    DayMark.SKIPPED -> Icon(Icons.Rounded.Cancel,null,tint=LocalBrand.current.error)
+                    null -> Unit
+                }
                 if(!compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
             }
         }
@@ -90,7 +111,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     var imported by remember { mutableStateOf(false) }
     LaunchedEffect(imported) { if(imported) { delay(4000); imported=false } }
     var page by rememberSaveable { mutableStateOf("Heute") }
-    var fromAgenda by rememberSaveable { mutableStateOf(false) }
+    var detailOrigin by rememberSaveable { mutableStateOf("Heute") }
     var settingsOrigin by rememberSaveable { mutableStateOf("Heute") }
     var day by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var selected by rememberSaveable { mutableStateOf("") }
@@ -100,7 +121,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val screen = (ctx as MainActivity).launchScreen
     val launch by screen.collectAsState()
     LaunchedEffect(launch) {
-        if(launch!=null) fromAgenda=false
+        if(launch!=null) detailOrigin="Heute"
         if(launch=="coach") page="Coach"
         if(launch=="morning") page="Morgenbericht"
         if(launch=="today") page="Heute"
@@ -111,7 +132,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
     LaunchedEffect(Unit) { while(true) { today=LocalDate.now(); delay(30000) } }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        fromAgenda=false
+        detailOrigin="Heute"
         page="Heute"
         pending?.let { TrainingService.send(ctx,"start",it.toString()) }
         pending=null
@@ -153,8 +174,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     var question by rememberSaveable { mutableStateOf("") }
     var offer by rememberSaveable { mutableStateOf("") }
     fun afterLog(log:JSONObject?) {
-        page=if(fromAgenda) "Kalender" else "Heute"
-        fromAgenda=false
+        page=detailOrigin
+        detailOrigin="Heute"
         val fit=log?.optInt("fit") ?: 0
         if(log!=null && (fit==1 || fit==5)) {
             offer=log.title()+" am "+log.dayLabel()+" war "+fitLabels[fit-1].lowercase()+". Bitte passe meinen Plan an."
@@ -178,11 +199,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val backPage=when(page) {
         "Erinnerungen","Pulse","Backup" -> "Einstellungen"
         "Einstellungen" -> settingsOrigin
-        "Training","Einheit","Nachtragen" -> if(fromAgenda) "Kalender" else "Heute"
+        "Training","Einheit","Nachtragen" -> detailOrigin
         else -> "Heute"
     }
     androidx.activity.compose.BackHandler(enabled=page!="Heute" || active!=null) {
-        if(active==null) { page=backPage; fromAgenda=false }
+        if(active==null) { page=backPage; detailOrigin="Heute" }
     }
     fun details(s:JSONObject) {
         val log=db.forSession(s.str("id"))
@@ -192,7 +213,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     Scaffold(bottomBar={
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
-                NavigationBarItem(selected=page==name,onClick={fromAgenda=false;page=name;day=today.toString()},
+                NavigationBarItem(selected=page==name,onClick={detailOrigin="Heute";page=name;day=today.toString()},
                     icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.Forum,Icons.Rounded.BarChart)[index],null)},
                     label={Text(name)})
             }
@@ -203,9 +224,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                 Agenda(db,today,Modifier.padding(inset).fillMaxSize(),
                     settings={settingsOrigin=page;page="Einstellungen"},
                     coach={page="Coach"},
-                    add={date -> fromAgenda=true;selected="";day=date.toString();page="Nachtragen"},
-                    planned={fromAgenda=true;details(it)},
-                    recorded={fromAgenda=true;selected="log:"+it.str("id");page="Training"})
+                    add={date -> detailOrigin="Kalender";selected="";day=date.toString();page="Nachtragen"},
+                    planned={detailOrigin="Kalender";details(it)},
+                    recorded={detailOrigin="Kalender";selected="log:"+it.str("id");page="Training"})
             }
         } else key(if(active!=null)"live" else page) {
             val scroll=rememberScrollState()
@@ -216,7 +237,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     return@Column
                 }
                 if(page in navigation) BrandHeader { settingsOrigin=page; page="Einstellungen" }
-                else TextButton(onClick={page=backPage;fromAgenda=false}) { Text("‹  $backPage") }
+                else TextButton(onClick={page=backPage;detailOrigin="Heute"}) { Text("‹  $backPage") }
                 when(page) {
                     "Heute" -> {
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -275,8 +296,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         if(list.isNotEmpty() || db.logs().any { it.str("date")==today.toString() }) Head("Tagesplan")
                         DayList(db,today,::details) { selected=it;page="Training" }
                         Block {
-                            TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
-                            TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
+                            HomeAction(Icons.Rounded.WbTwilight,"Morgenbericht und Packliste") { page="Morgenbericht" }
+                            HomeAction(Icons.Rounded.Add,"Einheit nachtragen") { day=today.toString();selected="";page="Nachtragen" }
                         }
                     }
                     "Frei" -> {
@@ -317,8 +338,10 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         page="Nachtragen"
                     }
                     "Statistik" -> {
-                        Stats(db) {selected=it;page="Training"}
-                        Primary("Einheit nachtragen") {day=today.toString();selected="";page="Nachtragen"}
+                        Stats(db,skipped={detailOrigin="Statistik";details(it)}) {
+                            detailOrigin="Statistik";selected=it;page="Training"
+                        }
+                        Primary("Einheit nachtragen",icon=Icons.Rounded.Add) {day=today.toString();selected="";page="Nachtragen"}
                     }
                 }
             }
@@ -334,18 +357,19 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     sessions.forEach { s ->
         val activity=db.forSession(s.str("id"))
         val result=activity?.let { db.dayResult(it) }
+        val mark=if(result!=null) result.mark else db.unrecordedMark(s)
         val sub=result?.label ?: run {
-            val skipped=db.containsKey("skip:"+s.str("id"))
+            val skipped=mark==DayMark.SKIPPED
             listOf(s.slot(),s.displayTarget(),if(skipped) "Ausgefallen" else "Geplant",
                 if(skipped) "" else db.timing(s).label).filter(String::isNotBlank).joinToString(" · ")
         }
-        SportRow(s.str("sport"),s.title(),sub,completed=result?.completed==true) {
+        SportRow(s.str("sport"),s.title(),sub,mark=mark) {
             if(activity!=null) log("log:"+activity.str("id")) else details(s)
         }
     }
     logs.forEach { s ->
         val result=db.dayResult(s)
-        SportRow(s.str("sport"),s.title(),result.label,completed=result.completed) {
+        SportRow(s.str("sport"),s.title(),result.label,mark=result.mark) {
             log("log:"+s.str("id"))
         }
     }

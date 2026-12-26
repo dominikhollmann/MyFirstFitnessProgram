@@ -154,15 +154,37 @@ fun distanceLabel(meters:Long):String =
     if(meters<1000) "$meters m" else java.math.BigDecimal.valueOf(meters,3)
         .stripTrailingZeros().toPlainString().replace('.',',')+" km"
 
-internal data class DayResult(val label:String,val completed:Boolean)
+internal enum class DayMark { COMPLETE, PARTIAL, SKIPPED }
+
+internal fun Data.unrecordedMark(session:JSONObject):DayMark? =
+    if(containsKey("skip:"+session.str("id"))) DayMark.SKIPPED else null
+
+internal data class DayResult(val label:String,val mark:DayMark?)
 
 internal fun Data.dayResult(log:JSONObject):DayResult {
     val state=status(log)
-    val completed=state=="Erledigt" || state=="Ohne Plan"
-    val label=when {
-        log.optBoolean("pending") -> state
-        completed -> log.recordedTime()
-        else -> log.recordedTime()+" · "+state
+    return when(state) {
+        "Erledigt","Ohne Plan" -> DayResult(log.recordedTime(),DayMark.COMPLETE)
+        "Teilweise absolviert" -> DayResult(log.recordedTime()+" · "+state,DayMark.PARTIAL)
+        "Messwerte ausstehend" -> DayResult(state,null)
+        else -> DayResult(log.recordedTime()+" · "+state,null)
     }
-    return DayResult(label,completed)
+}
+
+internal data class HistoryRow(val entry:JSONObject,val result:DayResult)
+
+// Skipped sessions belong to the history list only, never to the activity totals.
+internal fun Data.historyRows(logs:List<JSONObject>,includeSkipped:Boolean):List<HistoryRow> {
+    val rows=logs.map { log ->
+        val result=dayResult(log)
+        val label=if(result.mark==DayMark.COMPLETE) result.label+" · "+status(log) else result.label
+        HistoryRow(log,result.copy(label=label))
+    }.toMutableList()
+    if(includeSkipped) {
+        val linked=logs.mapTo(mutableSetOf()) { it.str("planId") }
+        plan().items("sessions").filter { it.str("id") !in linked && unrecordedMark(it)!=null }.forEach {
+            rows.add(HistoryRow(it,DayResult("Ausgefallen",DayMark.SKIPPED)))
+        }
+    }
+    return rows.sortedByDescending { it.entry.str("date") }
 }
