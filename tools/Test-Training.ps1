@@ -52,7 +52,14 @@ switch ($Scenario) {
         $entry=if((Get-TrainingScreen).text -contains '+ Freies Training') { '+ Freies Training' } else { 'Freies Training' }
         Select-TrainingControl $entry
         Select-TrainingControl 'Laufen starten'
-        if((Get-TrainingScreen).text -contains 'Sofort starten') { Select-TrainingControl 'Sofort starten' }
+        # GPS may become ready between reading the screen and tapping the start button.
+        if((Get-TrainingScreen).text -contains 'Sofort starten') {
+            try { Select-TrainingControl 'Sofort starten' }
+            catch {
+                if ($_.Exception.Message -notlike 'Missing Sofort starten.*') { throw }
+                Assert-TrainingControl 'Pause'
+            }
+        }
         Select-TrainingControl 'Pause'
         Assert-TrainingControl 'Fortsetzen'
         Select-TrainingControl 'Training beenden'
