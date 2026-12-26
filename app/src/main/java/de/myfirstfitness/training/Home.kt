@@ -267,9 +267,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     "Frei" -> {
                         PageTitle("Freies Training")
                         Note("Wähle die Sportart. Bei Bedarf verbindet die App vor dem Start Pulssensor und GPS.")
-                        val recent=db.logs().firstOrNull { it.str("sport") in liveSports }?.str("sport") ?: "Laufen"
-                        Primary("$recent starten") { begin(JSONObject().put("sport",recent)) }
-                        liveSports.filter { it!=recent }.forEach { sport ->
+                        liveSports.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
                         }
                     }
