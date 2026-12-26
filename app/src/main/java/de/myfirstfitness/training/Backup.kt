@@ -21,6 +21,7 @@ private fun validateRecord(key:String, raw:String) {
     when {
         key=="appearance" -> Appearance.valueOf(obj.getString("mode"))
         key=="pulseSettings" -> require(obj.getInt("delay") in alertDelays)
+        key=="watchSettings" -> require(obj.get("enabled") is Boolean)
         key=="reminders" -> obj.keys().forEach { LocalTime.parse(obj.getString(it)) }
         key=="coachSettings" -> if(obj.has("time")) LocalTime.parse(obj.getString("time"))
         key=="plan" || key.startsWith("version:") -> {

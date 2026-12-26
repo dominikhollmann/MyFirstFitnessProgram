@@ -35,6 +35,21 @@ import java.util.Locale
     val paused=s.optBoolean("paused")
     val done=s.optBoolean("complete")
     PageTitle(s.title())
+    if(s.optBoolean("preparing")) {
+        Block {
+            Head("Training vorbereiten")
+            if(s.optBoolean("waitPulse")) {
+                Text(if(s.has("pulseBpm")) "Puls · "+s.str("pulseBpm")+" bpm"
+                    else s.str("pulseState").ifEmpty { "Verbinde Pulssensor …" })
+                Note(if(s.has("pulseBpm")) "Pulssensor bereit" else "Ist die Pulsübertragung auf der Uhr aktiv?")
+            }
+            if(s.optBoolean("gpsEnabled")) Text(if(s.optBoolean("gps")) "GPS bereit" else "Suche GPS …")
+            Note("Sobald die Signale da sind, startet die Zeit automatisch. Bei einem Sofortstart läuft die Suche weiter.")
+            Primary("Sofort starten") { cmd("startNow") }
+            TextButton(onClick={cmd("cancelPreparation")},modifier=Modifier.fillMaxWidth()) { Text("Abbrechen") }
+        }
+        return
+    }
     val accent=LocalBrand.current.sport(x?.str("sport").orEmpty().ifBlank { s.str("sport") })
     Surface(shape=CardShape) {
         Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {

@@ -255,7 +255,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Block {
                             TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
                             TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
-                            TextButton(onClick={page="Pulse"}) { Text("Pulssensor  ›") }
+                            TextButton(onClick={page="Pulse"}) { Text("Pulssensor & Uhr  ›") }
                             TextButton(onClick={page="Backup"}) {
                                 Text("Datensicherung  ›",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Normal)
                             }
@@ -263,7 +263,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     }
                     "Frei" -> {
                         PageTitle("Freies Training")
-                        Note("Mit der Auswahl beginnt die Aufzeichnung.")
+                        Note("Wähle die Sportart. Bei Bedarf verbindet die App vor dem Start Pulssensor und GPS.")
                         val recent=db.logs().firstOrNull { it.str("sport") in sports && it.str("sport")!="Wechsel" }?.str("sport") ?: "Laufen"
                         Primary("$recent starten") { begin(JSONObject().put("sport",recent)) }
                         sports.filter { it!="Wechsel" && it!=recent }.forEach { sport ->

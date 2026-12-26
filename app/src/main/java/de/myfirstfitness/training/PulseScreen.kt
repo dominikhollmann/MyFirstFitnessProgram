@@ -104,7 +104,8 @@ private fun Context.savedSensor():Sensor? {
         }
     }
 
-    PageTitle("Pulssensor")
+    PageTitle("Pulssensor & Uhr")
+    WatchOptions(app,db)
     Block {
         Head(saved?.name ?: "Bluetooth-Puls")
         Note(if(saved==null) "Aktiviere die Pulsübertragung auf der Uhr. Wähle dein Gerät aus. Der erste gültige Messwert speichert die Auswahl auf diesem Handy."
@@ -148,6 +149,37 @@ private fun Context.savedSensor():Sensor? {
     }
 }
 
+@Composable private fun WatchOptions(app:TrainingApp,db:Data) {
+    val enabled=db.cuesEnabled()
+    val cues=remember { TrainingCues(app) }
+    var status by remember { mutableStateOf("") }
+    fun test() {
+        status=if(cues.show(Cue("Test · Intervall 1/3","Locker laufen · 2 Min. · 120–140 bpm"),temporary=true))
+            "Test gesendet. Prüfe, ob er auf der Uhr erscheint."
+        else "Bitte Benachrichtigungen und den Kanal für Trainingshinweise in Android erlauben."
+    }
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { test() }
+    Block {
+        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            Text("Trainingshinweise für die Uhr",modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold)
+            Switch(checked=enabled,onCheckedChange={ value ->
+                status=""
+                app.put("watchSettings",JSONObject().put("enabled",value))
+                if(!value) cues.clear()
+            })
+        }
+        if(enabled) {
+            Note("Lass Mi Fitness die Benachrichtigungen von My TrAIner weiterleiten. Hinweise können auch deinen Puls enthalten.")
+            OutlinedButton(onClick={
+                if(Build.VERSION.SDK_INT>=33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    !=PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else test()
+            },shape=ControlShape,modifier=Modifier.fillMaxWidth()) { Text("Testbenachrichtigung senden") }
+            if(status.isNotBlank()) Note(status)
+        }
+    }
+}
+
 @Composable internal fun LivePulse(s:JSONObject,step:JSONObject?) {
     val bpm=s.optInt("pulseBpm")
     val target=step?.has("low")==true
@@ -159,10 +191,19 @@ private fun Context.savedSensor():Sensor? {
         else -> " · Im Ziel"
     }
     if(target) Note("Zielpuls "+step.str("low")+"–"+step.str("high")+" bpm")
-    if(s.optBoolean("paused")) return
-    if(bpm>0) Text("$bpm bpm$band",fontWeight=FontWeight.Bold,
-        color=if(target && bpm !in step.optInt("low")..step.optInt("high")) LocalBrand.current.warning else MaterialTheme.colorScheme.primary)
-    else Note(s.str("pulseState").ifEmpty { "Kein Pulssensor eingerichtet" })
+    if(s.optBoolean("complete")) return
+    val paused=s.optBoolean("paused")
+    val text=when {
+        paused -> "Pulsmessung pausiert"
+        bpm>0 -> "$bpm bpm$band"
+        else -> s.str("pulseState").ifEmpty { "Kein Pulssensor eingerichtet" }
+    }
+    val color=when {
+        paused || bpm==0 -> LocalBrand.current.muted
+        target && bpm !in step.optInt("low")..step.optInt("high") -> LocalBrand.current.warning
+        else -> MaterialTheme.colorScheme.primary
+    }
+    Text(text,color=color,fontWeight=if(paused || bpm==0) FontWeight.Normal else FontWeight.Bold)
 }
 
 @Composable internal fun PulseReport(summary:JSONObject) {

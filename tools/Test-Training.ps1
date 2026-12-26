@@ -52,6 +52,7 @@ switch ($Scenario) {
         $entry=if((Get-TrainingScreen).text -contains '+ Freies Training') { '+ Freies Training' } else { 'Freies Training' }
         Select-TrainingControl $entry
         Select-TrainingControl 'Laufen starten'
+        if((Get-TrainingScreen).text -contains 'Sofort starten') { Select-TrainingControl 'Sofort starten' }
         Select-TrainingControl 'Pause'
         Assert-TrainingControl 'Fortsetzen'
         Select-TrainingControl 'Training beenden'
