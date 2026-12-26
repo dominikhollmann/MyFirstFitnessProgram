@@ -18,8 +18,25 @@ data class Goal(val label: String, val date: LocalDate) {
 class PulseGuard(private val delaySeconds: Int) {
     private var since = 0L
     private var side = 0
-    private var announced = false
+    private var announcedAt:Long?=null
+    private var previous:Pulse?=null
+    fun reset() {
+        previous=null
+        announcedAt=null
+        side=0
+    }
+    fun accept(p:Pulse):String? {
+        val old=previous
+        if(old==null || old.step!=p.step || old.low!=p.low || old.high!=p.high ||
+            p.elapsedMs-old.elapsedMs !in 0L..3000L) reset()
+        previous=p
+        if(p.low==0 || delaySeconds==0) return null
+        return evaluate(p.elapsedMs,p.bpm,p.low,p.high)
+    }
     fun sample(t: Long, bpm: Int?, low: Int, high: Int): String? {
+        return evaluate(t*1000,bpm,low,high)
+    }
+    private fun evaluate(t:Long,bpm:Int?,low:Int,high:Int):String? {
         val next = when {
             bpm == null -> 0
             bpm < low -> -1
@@ -27,14 +44,15 @@ class PulseGuard(private val delaySeconds: Int) {
             else -> 0
         }
         if (next != side || bpm == null) {
-            val returned = announced && next == 0 && bpm != null
+            val returned = announcedAt!=null && next == 0 && bpm != null
             side = next
             since = t
-            announced = false
+            announcedAt = null
             if (returned) return "Wieder im Zielbereich"
         }
-        if (next == 0 || announced || t - since < delaySeconds) return null
-        announced = true
+        if (next == 0 || t - since < delaySeconds*1000L) return null
+        announcedAt?.let { if(t-it<60_000) return null }
+        announcedAt=t
         return if (next > 0) "Puls über dem Zielbereich" else "Puls unter dem Zielbereich"
     }
 }

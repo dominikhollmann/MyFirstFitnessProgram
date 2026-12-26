@@ -73,6 +73,7 @@ import java.util.Locale
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
     PageTitle(s.title())
+    s.optJSONObject("heartRate")?.let { PulseReport(it) }
     Note(s.str("date")+" · "+clock(s.optLong("elapsed"))+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
     TextButton(onClick={editing=!editing;error=""}) {Text(if(editing) "Änderungen an Messwerten verwerfen" else "Dauer und Strecke bearbeiten")}
     if(editing) Block {

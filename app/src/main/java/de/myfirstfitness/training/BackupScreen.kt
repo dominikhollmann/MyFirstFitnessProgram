@@ -65,7 +65,7 @@ import java.time.format.DateTimeFormatter
     val selection=pending
     if(selection==null) {
         Block {
-            Note("Enthält Pläne, Aktivitäten mit GPS, Tageschecks, Sportprofil, Coach-Verlauf, Vorschläge und Einstellungen.")
+            Note("Enthält Pläne, Aktivitäten mit GPS und Puls, Tageschecks, Sportprofil, Coach-Verlauf, Vorschläge und Einstellungen.")
             Note("Die Datei ist unverschlüsselt. Wähle einen privaten Speicherort.")
             Primary("Datenstand sichern",available) {
                 val stamp=LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
@@ -74,7 +74,9 @@ import java.time.format.DateTimeFormatter
             OutlinedButton(onClick={select.launch(arrayOf("*/*"))},enabled=available,
                 shape=ControlShape,modifier=Modifier.fillMaxWidth()) { Text("Datenstand wiederherstellen") }
         }
-        Note("Zugangsdaten und KI-Budget bleiben getrennt. Auf einem neuen Gerät den Coach erneut verbinden.")
+        Note("Zugangsdaten, Sensorauswahl und KI-Budget bleiben getrennt. Auf einem neuen Gerät Coach und Sensor erneut verbinden.")
+        val version=remember(app) { app.packageManager.getPackageInfo(app.packageName,0).versionName }
+        Note("Installierte App-Version · ${version ?: "unbekannt"}")
     } else {
         val (uri,info)=selection
         val date=Instant.ofEpochMilli(info.created).atZone(ZoneId.systemDefault())
@@ -83,6 +85,7 @@ import java.time.format.DateTimeFormatter
             Text(date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy · HH:mm 'Uhr'")))
             Text("Trainings in der Sicherung · "+info.trainings)
             Text("GPS-Punkte · "+info.points)
+            Text("Pulsmesswerte · "+info.pulses)
             Text("Trainings auf diesem Gerät · "+db.logs().size)
             Notice("Lokale Daten ersetzen?","Neuere Änderungen gehen verloren. Auch die Einstellungen für automatische Coach-Anfragen werden übernommen. Verwende nur eigene Sicherungen.",MessageKind.Warning)
             Button(enabled=available,shape=ControlShape,modifier=Modifier.fillMaxWidth(),
