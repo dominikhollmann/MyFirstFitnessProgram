@@ -44,6 +44,29 @@ class TrainingService : Service(), LocationListener {
     private var nextWrite = 0L
     private var lastSave: Job? = null
     private var lastPoint: Job? = null
+    private var lastPulse: Job? = null
+    private var sensor:PulseLink?=null
+    private var alerts=PulseGuard(15)
+
+    private fun pulse(s:JSONObject,state:String,bpm:Int?) {
+        if(closing) return
+        s.put("pulseState",state)
+        if(bpm==null || s.optBoolean("paused")) {
+            alerts.reset()
+            s.remove("pulseBpm")
+            return
+        }
+        val step=s.currentStep()
+        val sample=Pulse(s.str("id"),System.currentTimeMillis(),SystemClock.elapsedRealtime()-anchor,
+            s.optInt("index"),bpm,step?.optInt("low") ?: 0,step?.optInt("high") ?: 0)
+        s.put("pulseBpm",bpm)
+        alerts.accept(sample)?.let(::say)
+        val previousWrite=lastPulse
+        lastPulse=training().scope.launch {
+            previousWrite?.join()
+            training().journal.insertPulse(sample)
+        }
+    }
     private fun release() { audio.abandonAudioFocusRequest(focus) }
     private fun say(text: String) {
         if (!ready || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
@@ -91,7 +114,8 @@ class TrainingService : Service(), LocationListener {
         val left = if(x?.has("seconds")==true) " · noch " + clock((x.optLong("seconds")-s.phaseTime()).coerceAtLeast(0)) else ""
         val builder=Notification.Builder(this,"active").setSmallIcon(R.drawable.notification_runner)
             .setContentTitle((if(paused) "Pausiert · " else "")+(x?.str("name") ?: s.title())+left)
-            .setContentText(clock(s.optLong("elapsed"))+" · "+s.distance())
+            .setContentText(clock(s.optLong("elapsed"))+" · "+s.distance()+
+                if(s.has("pulseBpm") && !paused) " · "+s.str("pulseBpm")+" bpm" else "")
             .setOnlyAlertOnce(true).setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags))
         if(!s.optBoolean("complete")) builder.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,if(paused)"Fortsetzen" else "Pause",intent).build())
@@ -101,12 +125,23 @@ class TrainingService : Service(), LocationListener {
     @SuppressLint("MissingPermission")
     private fun begin(s: JSONObject) {
         current = s
+        s.remove("pulseBpm")
+        s.remove("pulseState")
+        val address=pulsePrefs().getString("address",null)
+        val usePulse=address!=null && canConnectPulse()
         anchor = SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
         val gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED &&
             (s.str("sport") in listOf("Radfahren","Laufen","Wandern") || s.steps().any { it.str("sport") in listOf("Radfahren","Laufen") })
         val type = if(gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else if(Build.VERSION.SDK_INT>=34)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        startForeground(23,notice(s),type)
+        val connectedType=if(usePulse) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
+        startForeground(23,notice(s),type or connectedType)
+        if(address!=null) {
+            if(usePulse) {
+                alerts=PulseGuard(training().data.value.pulseDelay())
+                sensor=PulseLink(this,address) { state,bpm -> pulse(s,state,bpm) }.also { it.start() }
+            } else s.put("pulseState","Bluetooth-Berechtigung fehlt")
+        }
         if(gps) runCatching { location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,this) }
         s.put("gpsEnabled",gps)
         if(ready && !s.optBoolean("paused")) announce(s)
@@ -162,6 +197,7 @@ class TrainingService : Service(), LocationListener {
 
     private fun advance(s: JSONObject) {
         if(s.currentStep()==null) return
+        alerts.reset()
         s.finishPhase()
         if(s.currentStep()==null) {
             s.put("paused",true).put("complete",true)
@@ -179,14 +215,16 @@ class TrainingService : Service(), LocationListener {
         val s=current ?: run { stopSelf(); return START_NOT_STICKY }
         val x=s.currentStep()
         when(i?.action) {
-            "pause" -> { s.put("paused",true); previous=null; voice?.stop(); release() }
+            "pause" -> { s.put("paused",true); s.remove("pulseBpm"); alerts.reset(); previous=null; voice?.stop(); release() }
             "resume" -> if(s.optBoolean("paused") && !s.optBoolean("complete")) {
                 anchor=SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
+                if(sensor!=null && s.str("pulseState")=="Verbunden") s.put("pulseState","Warte auf Puls …")
                 s.put("paused",false)
                 if(s.remove("announceAfterPause")==true) announce(s) else say("Weiter")
             }
             "next" -> advance(s)
             "previous" -> if(s.previousPhase()) {
+                alerts.reset()
                 voice?.stop()
                 release()
                 if(!s.optBoolean("paused")) announce(s)
@@ -198,18 +236,29 @@ class TrainingService : Service(), LocationListener {
             "end", "discard" -> {
                 val discard=i.action=="discard"
                 closing=true
+                sensor?.close()
+                s.remove("pulseBpm")
+                s.remove("pulseState")
+                val endMs=if(s.optBoolean("paused")) s.optLong("elapsed")*1000 else SystemClock.elapsedRealtime()-anchor
                 if(x!=null) x.put("actual",s.phaseTime()).put("actualMeters",s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0))
                 s.put("ended",System.currentTimeMillis())
                 val key = "log:"+s.str("id")
                 training().scope.launch {
                     lastSave?.join()
                     lastPoint?.join()
+                    lastPulse?.join()
                     if(discard) training().erase(s.str("id"),active=true)
-                    else training().db.withTransaction {
-                        val db=training().journal.all().associate { it.key to JSONObject(it.data) }
-                        db.assign(s)
-                        training().journal.save(Entry(key,s.toString()))
-                        training().journal.remove("active")
+                    else {
+                        val summary=withContext(Dispatchers.Default) {
+                            pulseSummary(training().journal.pulses(s.str("id")),endMs)
+                        }
+                        s.put("heartRate",summary)
+                        training().db.withTransaction {
+                            val db=training().journal.all().associate { it.key to JSONObject(it.data) }
+                            db.assign(s)
+                            training().journal.save(Entry(key,s.toString()))
+                            training().journal.remove("active")
+                        }
                     }
                     finished.value=if(discard) null else key
                     live.value=null
@@ -247,6 +296,7 @@ class TrainingService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        sensor?.close()
         worker.cancel()
         location.removeUpdates(this)
         voice?.shutdown()

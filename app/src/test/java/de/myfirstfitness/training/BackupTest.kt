@@ -30,6 +30,28 @@ class BackupTest {
     }
     private fun preview(bytes:ByteArray)=runBlocking { readBackup(bytes.inputStream()) }
 
+    @Test fun legacyBackupWithoutPulseTable() {
+        val bytes=encode()
+        val body=bytes.copyOf(bytes.size-36)
+        body[2+"MyTrAIner".length+3]=1
+        val old=body+java.security.MessageDigest.getInstance("SHA-256").digest(body)
+        assertEquals(0,preview(old).pulses)
+        assertEquals(points.size,preview(old).points)
+    }
+
+    @Test fun pulseBackupAcrossBatchBoundaries() {
+        val samples=List(2001) { Pulse(id,it.toLong(),it*1000L,0,120,110,140,it+1L) }
+        val out=ByteArrayOutputStream()
+        val restored=mutableListOf<Pulse>()
+        val info=runBlocking {
+            writeBackup(out,entries+Entry("pulseSettings","{\"delay\":30}"),Appearance.LIGHT,0,
+                samples.size,{ after -> samples.drop(after.toInt()).take(1000) }) { emptyList() }
+            readBackup(out.toByteArray().inputStream(),insert={ restored.addAll(it) })
+        }
+        assertEquals(samples.size,info.pulses)
+        assertEquals(samples.map { it.copy(seq=0) },restored)
+    }
+
     @Test fun roundTripWithRawDataAndNoBudget() {
         val bytes=encode(entries+Entry("coachBudget","{}"))
         val rows=mutableListOf<Entry>()
@@ -44,7 +66,7 @@ class BackupTest {
     @Test fun rejectsLegacyUnknownVersionDamageAndTruncation() {
         val good=encode()
         val damaged=good.clone().also { it[it.lastIndex-40]=42 }
-        val newer=good.clone().also { it[2+"MyTrAIner".length+3]=2 }
+        val newer=good.clone().also { it[2+"MyTrAIner".length+3]=3 }
         for(bytes in listOf("{}".toByteArray(),newer,damaged,good.copyOf(good.size-1),good+0.toByte())) {
             assertThrows(Exception::class.java) { preview(bytes) }
         }

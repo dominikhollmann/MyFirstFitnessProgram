@@ -52,7 +52,7 @@ import java.util.Locale
                 else -> clock(s.optLong("elapsed"))
             }
             Text(value,style=MaterialTheme.typography.displaySmall)
-            if(x?.has("low")==true) Text("Ziel "+x.str("low")+"–"+x.str("high")+" bpm · Kein Pulssignal")
+            LivePulse(s,x)
             Text("Gesamt  "+clock(s.optLong("elapsed"))+if(s.optBoolean("gps")) "   ·   "+s.distance()
                 else if(s.optBoolean("gpsEnabled")) " · Suche GPS" else " · Ohne GPS")
             s.steps().getOrNull(s.optInt("index")+1)?.let {Text("Danach: "+it.str("name"),color=accent)}

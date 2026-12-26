@@ -255,6 +255,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Block {
                             TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
                             TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
+                            TextButton(onClick={page="Pulse"}) { Text("Pulssensor  ›") }
                             TextButton(onClick={page="Backup"}) {
                                 Text("Datensicherung  ›",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Normal)
                             }
@@ -319,6 +320,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
                     }
                     "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Morgenbericht"}) {imported=true;page="Heute"}
+                    "Pulse" -> PulseScreen(app,db)
                     "Backup" -> BackupScreen(app,db,mode)
                     "Training" -> db[selected]?.let { Feedback(it,app,db,::afterLog) }
                     "Nachtragen" -> Manual(db,app,day,selected,::afterLog)

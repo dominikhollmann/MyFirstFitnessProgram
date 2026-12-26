@@ -61,8 +61,9 @@ internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null):JSONObjec
     }
     val recent=history.filter { it.str("date")>=start }.take(60).map { log ->
         log.fields("date sport title planId elapsed meters fit effort knees nextKnee note pending")
+            .put("heartRate",log.optJSONObject("heartRate")?.fields("avgBpm maxBpm measuredSeconds belowSeconds inTargetSeconds aboveSeconds"))
             .put("status",status(log)).put("steps",JSONArray(log.steps().take(30).map {
-                it.fields("name actual actualMeters actualReps")
+                it.fields("name actual actualMeters actualReps low high")
             }))
     }
     val older=history.filter { it.str("date")<start }.groupBy { it.str("sport") }.map { (sport,logs)->

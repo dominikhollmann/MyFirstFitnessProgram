@@ -34,10 +34,18 @@ interface Journal {
     @Query("DELETE FROM Point") suspend fun clearPoints()
     @Query("DELETE FROM Entry WHERE `key` != 'coachBudget'") suspend fun clearEntries()
     @Insert suspend fun insertPoints(points:List<Point>)
+    @Insert suspend fun insertPulse(sample:Pulse)
+    @Insert suspend fun insertPulses(samples:List<Pulse>)
+    @Query("SELECT * FROM Pulse WHERE session=:id ORDER BY seq") suspend fun pulses(id:String):List<Pulse>
+    @Query("SELECT * FROM Pulse WHERE seq>:after ORDER BY seq LIMIT 1000") suspend fun pulseBatch(after:Long):List<Pulse>
+    @Query("SELECT COUNT(*) FROM Pulse") suspend fun pulseCount():Int
+    @Query("DELETE FROM Pulse WHERE session=:id") suspend fun removePulses(id:String)
+    @Query("DELETE FROM Pulse") suspend fun clearPulses()
     @Query("SELECT * FROM Point WHERE session=:id ORDER BY stamp") suspend fun route(id: String): List<Point>
 }
 
-@Database(entities = [Entry::class, Point::class], version = 1)
+@Database(entities = [Entry::class, Point::class, Pulse::class], version = 2,
+    autoMigrations=[AutoMigration(from=1,to=2)])
 abstract class TrainingDb : RoomDatabase() {
     abstract fun journal(): Journal
 }
@@ -64,6 +72,7 @@ class TrainingApp : Application() {
                 journal.remove(key)
             }
             journal.removePoints(id)
+            journal.removePulses(id)
         }
     }
 
