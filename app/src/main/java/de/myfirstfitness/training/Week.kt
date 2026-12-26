@@ -1,36 +1,54 @@
 package de.myfirstfitness.training
 
 import org.json.JSONObject
-import java.time.LocalDate
+import java.time.Duration
+import java.time.LocalTime
+import kotlin.math.roundToLong
 
-internal fun JSONObject.weekOf(date:LocalDate):List<JSONObject> {
-    val monday=date.minusDays(date.dayOfWeek.value-1L)
-    return (0L..6L).flatMap { onDay(monday.plusDays(it)) }
-}
-
-private fun JSONObject.timed() = steps().isNotEmpty() && steps().all { it.has("seconds") }
-
-private fun duration(total:Long, hours:Boolean) = buildList {
-    if(hours && total>=3600) add("${total/3600} h")
+private fun duration(total:Long,hours:Boolean=true) = buildList {
+    if(hours && total>=3600) add((total/3600).toString()+" h")
     val minutes=if(hours) total/60%60 else total/60
     if(minutes>0) add("$minutes min")
-    if(total%60>0) add("${total%60} s")
+    if(total%60>0) add((total%60).toString()+" s")
 }.joinToString(" ")
 
-internal fun weekSummary(week:List<JSONObject>):String {
-    if(week.isEmpty()) return "Keine Einheiten geplant"
-    val count=if(week.size==1) "1 Einheit" else "${week.size} Einheiten"
-    if(!week.all { it.timed() }) return count
-    return count+"   ·   "+duration(week.sumOf { it.seconds() },true)
+internal fun JSONObject.displayTarget():String {
+    val steps=steps()
+    return when {
+        steps.isNotEmpty() && steps.all { it.has("seconds") } -> duration(seconds(),false)
+        steps.size==1 && steps.first().has("reps") -> steps.first().str("reps")+" ×"
+        steps.size==1 -> stepLabel(steps.first())
+        else -> targetLabel()
+    }
 }
 
-internal fun JSONObject.displayTarget() = if(timed()) duration(seconds(),false)
-    else if(steps().size==1 && steps().first().has("reps")) steps().first().str("reps")+" ×"
-    else if(steps().size==1) stepLabel(steps().first()) else targetLabel()
-
-internal fun JSONObject.weekSubtitle():String {
-    val weekday=listOf("Mo","Di","Mi","Do","Fr","Sa","So")[LocalDate.parse(str("date")).dayOfWeek.value-1]
-    val detail=if(title()!=str("sport")) title() else steps().firstOrNull()?.str("name")
-    return listOfNotNull(weekday,slot().takeUnless { it=="Flexibel" },detail)
-        .filter(String::isNotBlank).distinct().joinToString("  ·  ")
+// Display only. Never feed an estimate back into the plan, matching, or recorded totals.
+internal fun JSONObject.agendaDuration():String {
+    val steps=steps()
+    if(steps.isEmpty()) {
+        val start=str("time").takeIf { it.isNotBlank() } ?: return ""
+        val end=str("until").takeIf { it.isNotBlank() } ?: return ""
+        return duration(Duration.between(LocalTime.parse(start),LocalTime.parse(end)).seconds)
+    }
+    if(steps.all { it.has("seconds") }) return duration(seconds())
+    var total=0.0
+    for(step in steps) {
+        total+=when {
+            step.has("seconds") -> step.getDouble("seconds")
+            step.has("reps") -> step.getDouble("reps")*3
+            else -> {
+                val speed=step.optDouble("speedMps").takeIf { it.isFinite() && it>0 }
+                    ?: when(step.str("sport").ifBlank { str("sport") }) {
+                        "Laufen" -> 1000.0/420
+                        "Radfahren" -> 20.0/3.6
+                        "Schwimmen" -> 100.0/150
+                        "Wandern" -> 4.5/3.6
+                        else -> return displayTarget()
+                    }
+                step.getDouble("meters")/speed
+            }
+        }
+    }
+    val rounded=if(total<180) total.roundToLong().coerceAtLeast(1) else (total/60).roundToLong()*60
+    return "ca. "+duration(rounded)
 }

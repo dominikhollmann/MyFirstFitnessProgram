@@ -64,7 +64,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val tint=LocalBrand.current.sport(sport)
     Surface(onClick=action,modifier=Modifier.fillMaxWidth(),shape=CardShape) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact=maxWidth<340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
+            val compact=maxWidth<288.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
             Row(Modifier.fillMaxWidth().heightIn(min=66.dp).padding(start=12.dp,end=16.dp,top=10.dp,bottom=10.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(5.dp,40.dp).background(tint,RoundedCornerShape(3.dp)))
@@ -90,14 +90,17 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     var imported by remember { mutableStateOf(false) }
     LaunchedEffect(imported) { if(imported) { delay(4000); imported=false } }
     var page by rememberSaveable { mutableStateOf("Heute") }
+    var fromAgenda by rememberSaveable { mutableStateOf(false) }
     var settingsOrigin by rememberSaveable { mutableStateOf("Heute") }
     var day by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var selected by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<JSONObject?>(null) }
     var today by remember { mutableStateOf(LocalDate.now()) }
+    val agendaPages=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val screen = (ctx as MainActivity).launchScreen
     val launch by screen.collectAsState()
     LaunchedEffect(launch) {
+        if(launch!=null) fromAgenda=false
         if(launch=="coach") page="Coach"
         if(launch=="morning") page="Morgenbericht"
         if(launch=="today") page="Heute"
@@ -108,6 +111,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
     LaunchedEffect(Unit) { while(true) { today=LocalDate.now(); delay(30000) } }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        fromAgenda=false
         page="Heute"
         pending?.let { TrainingService.send(ctx,"start",it.toString()) }
         pending=null
@@ -149,7 +153,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     var question by rememberSaveable { mutableStateOf("") }
     var offer by rememberSaveable { mutableStateOf("") }
     fun afterLog(log:JSONObject?) {
-        page="Heute"
+        page=if(fromAgenda) "Kalender" else "Heute"
+        fromAgenda=false
         val fit=log?.optInt("fit") ?: 0
         if(log!=null && (fit==1 || fit==5)) {
             offer=log.title()+" am "+log.dayLabel()+" war "+fitLabels[fit-1].lowercase()+". Bitte passe meinen Plan an."
@@ -173,10 +178,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val backPage=when(page) {
         "Erinnerungen","Pulse","Backup" -> "Einstellungen"
         "Einstellungen" -> settingsOrigin
+        "Training","Einheit","Nachtragen" -> if(fromAgenda) "Kalender" else "Heute"
         else -> "Heute"
     }
     androidx.activity.compose.BackHandler(enabled=page!="Heute" || active!=null) {
-        if(active==null) page=backPage
+        if(active==null) { page=backPage; fromAgenda=false }
     }
     fun details(s:JSONObject) {
         val log=db.forSession(s.str("id"))
@@ -186,13 +192,22 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     Scaffold(bottomBar={
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
-                NavigationBarItem(selected=page==name,onClick={page=name;day=today.toString()},
+                NavigationBarItem(selected=page==name,onClick={fromAgenda=false;page=name;day=today.toString()},
                     icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.Forum,Icons.Rounded.BarChart)[index],null)},
                     label={Text(name)})
             }
         }
     }) { inset ->
-        key(if(active!=null)"live" else page) {
+        if(page=="Kalender" && active==null) {
+            agendaPages.SaveableStateProvider("agenda") {
+                Agenda(db,today,Modifier.padding(inset).fillMaxSize(),
+                    settings={settingsOrigin=page;page="Einstellungen"},
+                    coach={page="Coach"},
+                    add={date -> fromAgenda=true;selected="";day=date.toString();page="Nachtragen"},
+                    planned={fromAgenda=true;details(it)},
+                    recorded={fromAgenda=true;selected="log:"+it.str("id");page="Training"})
+            }
+        } else key(if(active!=null)"live" else page) {
             val scroll=rememberScrollState()
             Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -201,7 +216,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     return@Column
                 }
                 if(page in navigation) BrandHeader { settingsOrigin=page; page="Einstellungen" }
-                else TextButton(onClick={page=backPage}) { Text("‹  $backPage") }
+                else TextButton(onClick={page=backPage;fromAgenda=false}) { Text("‹  $backPage") }
                 when(page) {
                     "Heute" -> {
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -269,44 +284,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Note("Wähle die Sportart. Bei Bedarf verbindet die App vor dem Start Pulssensor und GPS.")
                         liveSports.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
-                        }
-                    }
-                    "Kalender" -> {
-                        val date=LocalDate.parse(day)
-                        val week=db.plan().weekOf(date)
-                        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                            PageTitle("Deine Woche")
-                            Text(weekSummary(week),color=LocalBrand.current.muted)
-                        }
-                        week.forEach { session ->
-                            SportRow(session.str("sport"),session.str("sport"),session.weekSubtitle(),session.displayTarget()) {
-                                details(session)
-                            }
-                        }
-                        Primary("Plan anpassen") { page="Coach" }
-                        Row(verticalAlignment=Alignment.CenterVertically) {
-                            IconButton(onClick={day=date.minusWeeks(1).toString()}) { Icon(Icons.Rounded.ChevronLeft,"Vorige Woche") }
-                            Text(date.format(DateTimeFormatter.ofPattern("MMMM yyyy",Locale.GERMAN)),Modifier.weight(1f))
-                            IconButton(onClick={day=date.plusWeeks(1).toString()}) { Icon(Icons.Rounded.ChevronRight,"Nächste Woche") }
-                        }
-                        Row {
-                            repeat(7) { i ->
-                                val d=date.minusDays(date.dayOfWeek.value.toLong()-1).plusDays(i.toLong())
-                                val has=db.plan().onDay(d).isNotEmpty() || db.logs().any { it.str("date")==d.toString() }
-                                val bg=if(d==date) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-                                Surface(onClick={day=d.toString()},color=bg,modifier=Modifier.weight(1f).padding(1.dp),shape=RoundedCornerShape(12.dp)) {
-                                    Column(Modifier.padding(vertical=8.dp), horizontalAlignment=Alignment.CenterHorizontally) {
-                                        Text(listOf("Mo","Di","Mi","Do","Fr","Sa","So")[i],fontSize=12.sp)
-                                        Text(d.dayOfMonth.toString(),fontWeight=FontWeight.Bold)
-                                        Text(if(has)"•" else " ",fontSize=11.sp)
-                                    }
-                                }
-                            }
-                        }
-                        Head(date.format(fullDate))
-                        DayList(db,date,::details) {selected=it;page="Training"}
-                        if(!date.isAfter(today)) {
-                            OutlinedButton(shape=ControlShape,onClick={selected="";page="Nachtragen"},modifier=Modifier.fillMaxWidth()) { Text("Einheit nachtragen") }
                         }
                     }
                     "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { s ->

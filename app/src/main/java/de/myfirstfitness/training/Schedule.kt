@@ -37,8 +37,11 @@ fun validateSchedule(sessions: List<JSONObject>) {
     }
 }
 
-fun JSONObject.onDay(day: LocalDate): List<JSONObject> {
-    val remaining = items("sessions").filter { it.str("date")==day.toString() }.sortedBy {
+fun JSONObject.onDay(day: LocalDate): List<JSONObject> =
+    items("sessions").filter { it.str("date")==day.toString() }.inPlanOrder()
+
+internal fun List<JSONObject>.inPlanOrder():List<JSONObject> {
+    val remaining = sortedBy {
         it.str("time").ifBlank { LocalTime.of(periods[it.str("period")] ?: 23, 0).toString() }
     }.associateBy { it.str("id") }.toMutableMap()
     return buildList<JSONObject> {

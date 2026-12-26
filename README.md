@@ -31,7 +31,11 @@ Das Zahnrad oben rechts öffnet die Einstellungen. Unter **Morgenbericht** lasse
 
 Unter **Darstellung** wählst du den Farbmodus. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
 
-Der Kalender zeigt die Woche von Montag bis Sonntag. Die Gesamtdauer erscheint, wenn alle Abschnitte eine Zeitvorgabe haben. **Plan anpassen** öffnet den Coach.
+## Kalender
+
+Die Agenda gruppiert geplante und aufgezeichnete Einheiten nach Datum. Tippe auf den Monat für die Datumsauswahl, auf **Heute** zum Zurückspringen oder auf **+** unter dem Datum zum Nachtragen. Das Stiftsymbol öffnet den Coach.
+
+Erledigte Einheiten zeigen Haken und Ist-Dauer. Für offene Einheiten werden Zeiten einschließlich Pausen addiert. **ca.** kennzeichnet reine Anzeigeschätzungen mit drei Sekunden pro Wiederholung und, falls keine Geschwindigkeit vorgegeben ist, 7 min/km beim Laufen, 20 km/h beim Radfahren, 2:30 min/100 m beim Schwimmen und 4,5 km/h beim Wandern. Die Schätzung beeinflusst weder Training noch Auswertung.
 
 ## Datensicherung
 
