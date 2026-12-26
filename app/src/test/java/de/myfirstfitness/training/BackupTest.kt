@@ -16,6 +16,7 @@ class BackupTest {
     private val entries=listOf(
         Entry("plan",plan.toString()),Entry("version:"+plan.str("proposalId"),plan.toString()),
         Entry("log:$id",log.toString()),Entry("profile","{}"),Entry("check:$today","{}"),
+        Entry("watchSettings","{\"enabled\":false}"),
         Entry("return:$today","{}"),Entry("skip:ride-$today",plan.items("sessions").first().toString()),
         Entry("coachSettings","{\"time\":\"18:30\"}"),Entry("reminders","{\"MONDAY\":\"07:30\"}"),
         Entry("coachMsg:a",JSONObject().put("message","a".repeat(70000)).toString()),

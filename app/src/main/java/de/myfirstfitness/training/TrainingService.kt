@@ -47,6 +47,29 @@ class TrainingService : Service(), LocationListener {
     private var lastPulse: Job? = null
     private var sensor:PulseLink?=null
     private var alerts=PulseGuard(15)
+    private val cues by lazy { TrainingCues(this) }
+    private var preparing=false
+    private var fixNanos=0L
+
+    private fun hint(cue:Cue,temporary:Boolean=false) {
+        if(training().data.value.cuesEnabled()) cues.show(cue,temporary)
+    }
+
+    private fun preparationChanged(s:JSONObject) {
+        if(!preparing || closing) return
+        if(s.optBoolean("gpsEnabled")) s.put("gps",fixNanos>0 && SystemClock.elapsedRealtimeNanos()-fixNanos<=10_000_000_000L)
+        if(s.sensorsReady()) startTimer(s)
+        else live.value=s.copyJson()
+    }
+
+    private fun startTimer(s:JSONObject) {
+        preparing=false
+        anchor=SystemClock.elapsedRealtime()
+        s.startRecording(System.currentTimeMillis())
+        if(ready) announce(s)
+        hint(s.currentCue())
+        publish(s,true)
+    }
 
     private fun pulse(s:JSONObject,state:String,bpm:Int?) {
         if(closing) return
@@ -54,13 +77,21 @@ class TrainingService : Service(), LocationListener {
         if(bpm==null || s.optBoolean("paused")) {
             alerts.reset()
             s.remove("pulseBpm")
+            preparationChanged(s)
             return
+        }
+        s.put("pulseBpm",bpm)
+        if(preparing) {
+            preparationChanged(s)
+            if(preparing) return
         }
         val step=s.currentStep()
         val sample=Pulse(s.str("id"),System.currentTimeMillis(),SystemClock.elapsedRealtime()-anchor,
             s.optInt("index"),bpm,step?.optInt("low") ?: 0,step?.optInt("high") ?: 0)
-        s.put("pulseBpm",bpm)
-        alerts.accept(sample)?.let(::say)
+        alerts.accept(sample)?.let { message ->
+            say(message)
+            hint(Cue(message,"$bpm bpm · Ziel ${sample.low}–${sample.high} bpm"),temporary=true)
+        }
         val previousWrite=lastPulse
         lastPulse=training().scope.launch {
             previousWrite?.join()
@@ -89,7 +120,7 @@ class TrainingService : Service(), LocationListener {
                     override fun onError(id: String?) = onDone(id)
                 })
                 ready = true
-                current?.takeUnless { it.optBoolean("paused") }?.let { announce(it) }
+                current?.takeUnless { preparing || closing || it.optBoolean("paused") }?.let { announce(it) }
             }
         }
     }
@@ -106,7 +137,7 @@ class TrainingService : Service(), LocationListener {
 
     private fun notice(s: JSONObject): Notification {
         val paused = s.optBoolean("paused")
-        val cmd = if (paused) "resume" else "pause"
+        val cmd = if(preparing) "startNow" else if (paused) "resume" else "pause"
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val intent = PendingIntent.getService(this,if(paused) 2 else 1,
             Intent(this,TrainingService::class.java).setAction(cmd),flags)
@@ -118,7 +149,9 @@ class TrainingService : Service(), LocationListener {
                 if(s.has("pulseBpm") && !paused) " · "+s.str("pulseBpm")+" bpm" else "")
             .setOnlyAlertOnce(true).setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags))
-        if(!s.optBoolean("complete")) builder.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,if(paused)"Fortsetzen" else "Pause",intent).build())
+        if(preparing) builder.setContentTitle("Training vorbereiten").setContentText("Warte auf Sensorsignal · "+s.title())
+        val label=if(preparing) "Sofort starten" else if(paused) "Fortsetzen" else "Pause"
+        if(!s.optBoolean("complete")) builder.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,label,intent).build())
         return builder.build()
     }
 
@@ -127,29 +160,45 @@ class TrainingService : Service(), LocationListener {
         current = s
         s.remove("pulseBpm")
         s.remove("pulseState")
+        s.remove("gps")
         val address=pulsePrefs().getString("address",null)
         val usePulse=address!=null && canConnectPulse()
         anchor = SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
         val gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED &&
+            location.isProviderEnabled(LocationManager.GPS_PROVIDER) &&
             (s.str("sport") in listOf("Radfahren","Laufen","Wandern") || s.steps().any { it.str("sport") in listOf("Radfahren","Laufen") })
         val type = if(gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else if(Build.VERSION.SDK_INT>=34)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         val connectedType=if(usePulse) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
+        val resuming=s.optBoolean("paused")
+        preparing=needsPreparation(resuming,usePulse,gps)
+        s.put("gpsEnabled",gps)
+        if(preparing) s.put("preparing",true).put("waitPulse",usePulse)
         startForeground(23,notice(s),type or connectedType)
+        cues.clear()
+        if(gps) {
+            val requested=runCatching { location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,this) }
+            if(requested.isFailure) s.put("gpsEnabled",false)
+        }
         if(address!=null) {
             if(usePulse) {
                 alerts=PulseGuard(training().data.value.pulseDelay())
                 sensor=PulseLink(this,address) { state,bpm -> pulse(s,state,bpm) }.also { it.start() }
             } else s.put("pulseState","Bluetooth-Berechtigung fehlt")
         }
-        if(gps) runCatching { location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,this) }
-        s.put("gpsEnabled",gps)
-        if(ready && !s.optBoolean("paused")) announce(s)
-        publish(s,true)
+        when {
+            resuming -> publish(s,true)
+            preparing -> preparationChanged(s)
+            else -> startTimer(s)
+        }
         worker.launch {
             while(isActive && !closing) {
                 delay(500)
-                if(!s.optBoolean("paused") && !closing) tick(s)
+                if(preparing) {
+                    if(s.optBoolean("gps") && SystemClock.elapsedRealtimeNanos()-fixNanos>10_000_000_000L)
+                        preparationChanged(s)
+                }
+                else if(!s.optBoolean("paused") && !closing) tick(s)
             }
         }
     }
@@ -180,6 +229,7 @@ class TrainingService : Service(), LocationListener {
             turnDue(s.optDouble("meters",0.0),sec,s.steps(),s.optInt("index"),s.phaseTime(),meters)) {
             s.put("turned",true)
             say("Jetzt umdrehen")
+            hint(Cue("Jetzt umdrehen",s.distance()+" · "+clock(sec)),temporary=true)
         }
         publish(s)
     }
@@ -203,6 +253,7 @@ class TrainingService : Service(), LocationListener {
             s.put("paused",true).put("complete",true)
             say("Alle Abschnitte abgeschlossen")
         } else if (s.optBoolean("paused")) s.put("announceAfterPause",true) else announce(s)
+        hint(s.currentCue())
         publish(s,true)
     }
 
@@ -213,14 +264,36 @@ class TrainingService : Service(), LocationListener {
             return START_NOT_STICKY
         }
         val s=current ?: run { stopSelf(); return START_NOT_STICKY }
+        if(preparing) {
+            when(i?.action) {
+                "startNow" -> startTimer(s)
+                "cancelPreparation" -> {
+                    closing=true
+                    sensor?.close()
+                    live.value=null
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
+            return START_NOT_STICKY
+        }
         val x=s.currentStep()
         when(i?.action) {
-            "pause" -> { s.put("paused",true); s.remove("pulseBpm"); alerts.reset(); previous=null; voice?.stop(); release() }
+            "pause" -> if(!s.optBoolean("paused")) {
+                s.put("paused",true)
+                s.remove("pulseBpm")
+                alerts.reset()
+                previous=null
+                voice?.stop()
+                release()
+                hint(s.currentCue())
+            }
             "resume" -> if(s.optBoolean("paused") && !s.optBoolean("complete")) {
                 anchor=SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
                 if(sensor!=null && s.str("pulseState")=="Verbunden") s.put("pulseState","Warte auf Puls …")
                 s.put("paused",false)
                 if(s.remove("announceAfterPause")==true) announce(s) else say("Weiter")
+                hint(s.currentCue())
             }
             "next" -> advance(s)
             "previous" -> if(s.previousPhase()) {
@@ -228,8 +301,12 @@ class TrainingService : Service(), LocationListener {
                 voice?.stop()
                 release()
                 if(!s.optBoolean("paused")) announce(s)
+                hint(s.currentCue())
             }
-            "swap" -> if(x!=null) x.put("name",i.getStringExtra("value"))
+            "swap" -> if(x!=null) {
+                x.put("name",i.getStringExtra("value"))
+                hint(s.currentCue())
+            }
             "adjust" -> s.steps().take(s.optInt("index")).lastOrNull { it.has("actualReps") }?.let {
                 it.put("actualReps",(it.optInt("actualReps")+i.getStringExtra("value")!!.toInt()).coerceAtLeast(0))
             }
@@ -260,6 +337,7 @@ class TrainingService : Service(), LocationListener {
                             training().journal.remove("active")
                         }
                     }
+                    if(discard) cues.clear() else hint(s.endCue(),temporary=true)
                     finished.value=if(discard) null else key
                     live.value=null
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -275,10 +353,19 @@ class TrainingService : Service(), LocationListener {
     override fun onLocationChanged(p: Location) {
         val s=current ?: return
         if(closing || s.optBoolean("paused")) return
+        val valid=p.hasAccuracy() && p.accuracy in 0.1f..25f &&
+            SystemClock.elapsedRealtimeNanos()-p.elapsedRealtimeNanos in 0L..10_000_000_000L
+        if(preparing) {
+            if(!valid) return
+            fixNanos=p.elapsedRealtimeNanos
+            preparationChanged(s)
+            if(preparing) return
+        }
+        if(p.elapsedRealtimeNanos/1_000_000 < anchor) return
         val point=Point(s.str("id"),p.time,p.latitude,p.longitude,p.altitude.takeIf {p.hasAltitude()},p.accuracy,p.speed.takeIf {p.hasSpeed()})
         val before=lastPoint
         lastPoint=training().scope.launch { before?.join(); training().journal.track(point) }
-        if(!p.hasAccuracy() || p.accuracy !in 0.1f..25f || SystemClock.elapsedRealtimeNanos()-p.elapsedRealtimeNanos > 10_000_000_000L) return
+        if(!valid) return
         val old=previous
         if(old==null) previous=p else {
             val dist=p.distanceTo(old)

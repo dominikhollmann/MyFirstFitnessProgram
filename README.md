@@ -6,7 +6,7 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 
 1. [Training.apk herunterladen](https://github.com/dominikhollmann/MyFirstFitnessProgram/releases/latest/download/Training.apk) und unter Android installieren. Ältere Debug-Versionen haben eine andere Signatur. Ihre Deinstallation löscht die lokalen Daten.
 2. Bei Bedarf unter **Coach** einen [Trainingsplan](docs/PLAN.md) vorschlagen lassen. Der Vorschlag wird erst nach Bestätigung aktiv.
-3. Über **Freies Training** und die Wahl einer Sportart direkt starten. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
+3. Über **Freies Training** eine Sportart wählen. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
 
 ## Persönlicher Coach
@@ -16,10 +16,16 @@ Unter **Coach** lassen sich Training und Wochenplanung im Chat besprechen. Der C
 ## Bluetooth-Pulssensor
 
 1. Pulsübertragung am Sensor aktivieren. Eine Testverbindung in nRF Connect vorher trennen. Die Kopplung mit Mi Fitness kann bestehen bleiben.
-2. Unter **Heute → Pulssensor** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
-3. Trainings wie gewohnt starten. Die App verbindet sich automatisch und versucht nach Signalverlust erneut, den Sensor zu erreichen. Ohne Messwerte läuft die Einheit weiter. Bei manueller Pause werden keine Pulswerte gespeichert.
+2. Unter **Heute → Pulssensor & Uhr** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
+3. Bei neuen Einheiten wartet die App auf den eingerichteten Pulssensor und bei Outdoor-Training mit freigegebenem GPS auf eine aktuelle Position. Erst dann beginnen Trainingszeit, Abschnitt und Aufzeichnung. **Sofort starten** überspringt das Warten und lässt die Suche weiterlaufen. **Abbrechen** beendet die Vorbereitung ohne Eintrag. Nach Signalverlust läuft die Einheit weiter und die App versucht erneut, den Sensor zu erreichen. Bei manueller Pause werden keine Pulswerte gespeichert.
 
 Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 15 Sekunden durchgehend außerhalb des Bereichs folgt ein Sprachhinweis. Die Verzögerung lässt sich unter **Pulssensor** anpassen oder abschalten. Der Verlauf zeigt Durchschnitt, Maximum, Messdauer und bei Zielvorgaben die Zeit darunter, darin und darüber. Längere Messlücken werden nicht aufgefüllt. Der Coach erhält die Zusammenfassung, keine einzelnen Pulswerte oder Bluetooth-Adressen.
+
+## Trainingshinweise auf der Uhr
+
+Unter **Heute → Pulssensor & Uhr** sind die Hinweise standardmäßig eingeschaltet. My TrAIner in Mi Fitness für App-Benachrichtigungen zulassen und **Testbenachrichtigung senden** wählen. Die Bestätigung am Handy zeigt den Versand an Android. Den Empfang auf der Uhr separat prüfen.
+
+Der Kanal **Trainingshinweise für die Uhr** ist am Handy standardmäßig lautlos. Bei Start, Abschnittswechsel, Pause, Fortsetzung, Pulswarnung, Wendepunkt und Abschluss ersetzt eine neue Meldung die bisherige. Die laufende Anzeige und die Sprachansagen sind unabhängig davon. Die Uhr benötigt für diesen Weg das verbundene Handy.
 
 ## Darstellung
 
