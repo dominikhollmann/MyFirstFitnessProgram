@@ -34,4 +34,16 @@ class DayResultTest {
         val swim=newLog(session.put("sport","Schwimmen")).put("manual",true).swimTotals("","")!!
         assertEquals(DayResult("Ohne Zeitangabe",DayMark.COMPLETE),db.dayResult(swim))
     }
+
+    @Test fun skippedHistoryRespectsFilterAndNeverDuplicatesALog() {
+        val plan=JSONObject().put("sessions",JSONArray().put(session))
+        val data=mapOf("plan" to plan,"skip:test" to session)
+        assertTrue(data.logs().isEmpty())
+        assertEquals(DayMark.SKIPPED,data.historyRows(emptyList(),true).single().result.mark)
+        assertTrue(data.historyRows(emptyList(),false).isEmpty())
+        val log=newLog(session).put("elapsed",60).put("manual",true)
+        assertEquals(DayMark.PARTIAL,data.historyRows(listOf(log),true).single().result.mark)
+        log.put("elapsed",240)
+        assertEquals(DayMark.COMPLETE,data.historyRows(listOf(log),true).single().result.mark)
+    }
 }

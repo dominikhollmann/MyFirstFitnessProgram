@@ -95,7 +95,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     var imported by remember { mutableStateOf(false) }
     LaunchedEffect(imported) { if(imported) { delay(4000); imported=false } }
     var page by rememberSaveable { mutableStateOf("Heute") }
-    var fromAgenda by rememberSaveable { mutableStateOf(false) }
+    var detailOrigin by rememberSaveable { mutableStateOf("Heute") }
     var settingsOrigin by rememberSaveable { mutableStateOf("Heute") }
     var day by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var selected by rememberSaveable { mutableStateOf("") }
@@ -105,7 +105,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val screen = (ctx as MainActivity).launchScreen
     val launch by screen.collectAsState()
     LaunchedEffect(launch) {
-        if(launch!=null) fromAgenda=false
+        if(launch!=null) detailOrigin="Heute"
         if(launch=="coach") page="Coach"
         if(launch=="morning") page="Morgenbericht"
         if(launch=="today") page="Heute"
@@ -116,7 +116,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
     LaunchedEffect(Unit) { while(true) { today=LocalDate.now(); delay(30000) } }
     val permissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        fromAgenda=false
+        detailOrigin="Heute"
         page="Heute"
         pending?.let { TrainingService.send(ctx,"start",it.toString()) }
         pending=null
@@ -158,8 +158,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     var question by rememberSaveable { mutableStateOf("") }
     var offer by rememberSaveable { mutableStateOf("") }
     fun afterLog(log:JSONObject?) {
-        page=if(fromAgenda) "Kalender" else "Heute"
-        fromAgenda=false
+        page=detailOrigin
+        detailOrigin="Heute"
         val fit=log?.optInt("fit") ?: 0
         if(log!=null && (fit==1 || fit==5)) {
             offer=log.title()+" am "+log.dayLabel()+" war "+fitLabels[fit-1].lowercase()+". Bitte passe meinen Plan an."
@@ -183,11 +183,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val backPage=when(page) {
         "Erinnerungen","Pulse","Backup" -> "Einstellungen"
         "Einstellungen" -> settingsOrigin
-        "Training","Einheit","Nachtragen" -> if(fromAgenda) "Kalender" else "Heute"
+        "Training","Einheit","Nachtragen" -> detailOrigin
         else -> "Heute"
     }
     androidx.activity.compose.BackHandler(enabled=page!="Heute" || active!=null) {
-        if(active==null) { page=backPage; fromAgenda=false }
+        if(active==null) { page=backPage; detailOrigin="Heute" }
     }
     fun details(s:JSONObject) {
         val log=db.forSession(s.str("id"))
@@ -197,7 +197,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     Scaffold(bottomBar={
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
-                NavigationBarItem(selected=page==name,onClick={fromAgenda=false;page=name;day=today.toString()},
+                NavigationBarItem(selected=page==name,onClick={detailOrigin="Heute";page=name;day=today.toString()},
                     icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.Forum,Icons.Rounded.BarChart)[index],null)},
                     label={Text(name)})
             }
@@ -208,9 +208,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                 Agenda(db,today,Modifier.padding(inset).fillMaxSize(),
                     settings={settingsOrigin=page;page="Einstellungen"},
                     coach={page="Coach"},
-                    add={date -> fromAgenda=true;selected="";day=date.toString();page="Nachtragen"},
-                    planned={fromAgenda=true;details(it)},
-                    recorded={fromAgenda=true;selected="log:"+it.str("id");page="Training"})
+                    add={date -> detailOrigin="Kalender";selected="";day=date.toString();page="Nachtragen"},
+                    planned={detailOrigin="Kalender";details(it)},
+                    recorded={detailOrigin="Kalender";selected="log:"+it.str("id");page="Training"})
             }
         } else key(if(active!=null)"live" else page) {
             val scroll=rememberScrollState()
@@ -221,7 +221,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     return@Column
                 }
                 if(page in navigation) BrandHeader { settingsOrigin=page; page="Einstellungen" }
-                else TextButton(onClick={page=backPage;fromAgenda=false}) { Text("‹  $backPage") }
+                else TextButton(onClick={page=backPage;detailOrigin="Heute"}) { Text("‹  $backPage") }
                 when(page) {
                     "Heute" -> {
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -322,7 +322,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         page="Nachtragen"
                     }
                     "Statistik" -> {
-                        Stats(db) {selected=it;page="Training"}
+                        Stats(db,skipped={detailOrigin="Statistik";details(it)}) {
+                            detailOrigin="Statistik";selected=it;page="Training"
+                        }
                         Primary("Einheit nachtragen") {day=today.toString();selected="";page="Nachtragen"}
                     }
                 }

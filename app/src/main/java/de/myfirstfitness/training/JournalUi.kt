@@ -281,7 +281,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     }
 }
 
-@Composable fun Stats(db:Data,open:(String)->Unit) {
+@Composable fun Stats(db:Data,skipped:(JSONObject)->Unit,open:(String)->Unit) {
     var mode by rememberSaveable {mutableIntStateOf(0)}
     val logs=db.logs().filter { mode==0 || it.isTraining()==(mode==1) }
     PageTitle("Statistik")
@@ -310,7 +310,13 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         }
     }
     Head("Verlauf")
+    val history=remember(db,mode) { db.historyRows(logs,includeSkipped=mode!=2) }
     if(logs.isNotEmpty()) Note("Zum Bearbeiten oder Löschen eine Aktivität antippen.")
-    if(logs.isEmpty()) Note("Noch keine passenden Aktivitäten.")
-    logs.forEach { s -> SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else s.recordedTime()+" · "+db.status(s)) {open("log:"+s.str("id"))} }
+    if(history.isEmpty()) Note("Noch keine passenden Aktivitäten.")
+    history.forEach { row ->
+        val s=row.entry
+        SportRow(s.str("sport"),s.title(),s.str("date")+" · "+row.result.label,mark=row.result.mark) {
+            if(row.result.mark==DayMark.SKIPPED) skipped(s) else open("log:"+s.str("id"))
+        }
+    }
 }
