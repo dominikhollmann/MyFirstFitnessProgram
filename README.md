@@ -27,7 +27,7 @@ Vor dem Training unter **Heute → Training ansehen** den Ablauf mit Bahnen und 
 
 ## Einstellungen
 
-Das Zahnrad oben rechts öffnet die Einstellungen. Unter **Morgenbericht** lassen sich die Uhrzeiten für jeden Wochentag festlegen. Den Bericht mit Packliste und Tagescheck öffnest du weiterhin unter **Heute**.
+Das Zahnrad oben rechts öffnet die Einstellungen. Unter **Morgenbericht** lassen sich die Benachrichtigung ein- und ausschalten und zwei Uhrzeiten festlegen, eine für Montag bis Freitag und eine für das Wochenende. Beim Ausschalten bleiben beide Zeiten gespeichert. Erinnerungen an einzelne Trainings bleiben unabhängig davon aktiv. Den Bericht mit Packliste und Tagescheck öffnest du weiterhin unter **Heute**.
 
 Unter **Darstellung** wählst du den Farbmodus. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
 

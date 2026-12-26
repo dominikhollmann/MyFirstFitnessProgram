@@ -1,29 +1,20 @@
 package de.myfirstfitness.training
 
-import android.content.*
-import androidx.compose.foundation.*
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import kotlinx.coroutines.*
-import org.json.JSONArray
 import org.json.JSONObject
 import java.time.*
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -98,31 +89,64 @@ class ReminderWorker(private val ctx:Context, params:WorkerParameters):Coroutine
     }
 }
 
-@Composable fun ReminderOptions(app:TrainingApp,db:Data) {
-    val context=LocalContext.current
-    val picker=LocalBrand.current.picker
-    val prefs=db["reminders"] ?: JSONObject()
-    val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    PageTitle("Morgenbericht")
-    Block {
-        Note("Morgenbericht je Wochentag. Android kann Benachrichtigungen bei Energiesparbetrieb verzögern.")
-        DayOfWeek.values().forEach { d ->
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(d.getDisplayName(java.time.format.TextStyle.FULL,Locale.GERMAN),Modifier.weight(1f))
-                val time=prefs.str(d.name)
-                fun pickTime() {
-                    val initial=LocalTime.parse(time.ifBlank { prefs.optString("last_"+d.name,"07:00") })
-                    android.app.TimePickerDialog(context,picker,{ _,h,m ->
-                        app.put("reminders",prefs.copyJson().put(d.name,LocalTime.of(h,m).toString()))
-                        if(android.os.Build.VERSION.SDK_INT>=33) request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    },initial.hour,initial.minute,true).show()
-                }
-                if(time.isNotBlank()) TextButton(onClick={pickTime()}) { Text(time) }
-                Switch(checked=time.isNotBlank(),onCheckedChange={ enabled ->
-                    if(enabled) pickTime()
-                    else app.put("reminders",prefs.copyJson().put("last_"+d.name,time).apply { remove(d.name) })
-                })
-            }
+// Keep the daily keys so existing backups and already queued workers remain compatible.
+internal data class MorningTimes(val enabled:Boolean, val weekdays:LocalTime, val weekend:LocalTime) {
+    fun time(day:DayOfWeek)=if(day<=DayOfWeek.FRIDAY) weekdays else weekend
+
+    fun preferences()=JSONObject().apply {
+        for(day in DayOfWeek.entries) {
+            put(if(enabled) day.name else "last_"+day.name,time(day).toString())
         }
     }
+}
+
+internal fun JSONObject.morningTimes():MorningTimes {
+    fun group(days:List<DayOfWeek>,defaultHour:Int):LocalTime {
+        fun mostCommon(prefix:String)=days.mapNotNull { day ->
+            str(prefix+day.name).takeIf { it.isNotBlank() }
+        }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        val time=mostCommon("") ?: mostCommon("last_")
+        return time?.let { LocalTime.parse(it) } ?: LocalTime.of(defaultHour,0)
+    }
+    return MorningTimes(DayOfWeek.entries.any { has(it.name) },
+        group(DayOfWeek.entries.take(5),7),group(DayOfWeek.entries.takeLast(2),9))
+}
+
+@Composable private fun MorningTimeRow(label:String,time:LocalTime,save:(LocalTime)->Unit) {
+    val context=LocalContext.current
+    val picker=LocalBrand.current.picker
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f))
+        OutlinedButton(shape=ControlShape,onClick={
+            android.app.TimePickerDialog(context,picker,{ _,h,m ->
+                save(LocalTime.of(h,m))
+            },time.hour,time.minute,true).show()
+        }) { Text(time.toString()) }
+    }
+}
+
+@Composable fun ReminderOptions(app:TrainingApp,db:Data) {
+    val prefs=db["reminders"] ?: JSONObject()
+    val times=prefs.morningTimes()
+    val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun save(value:MorningTimes) {
+        app.put("reminders",value.preferences())
+        if(value.enabled && !times.enabled && android.os.Build.VERSION.SDK_INT>=33)
+            request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+    PageTitle("Morgenbericht")
+    Block {
+        Row(Modifier.fillMaxWidth().toggleable(times.enabled,role=Role.Switch,
+            onValueChange={ save(times.copy(enabled=it)) }),verticalAlignment=Alignment.CenterVertically) {
+            Text("Benachrichtigung",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+            Switch(checked=times.enabled,onCheckedChange=null)
+        }
+        HorizontalDivider(color=LocalBrand.current.line)
+        MorningTimeRow("Montag bis Freitag",times.weekdays) { save(times.copy(weekdays=it)) }
+        MorningTimeRow("Samstag und Sonntag",times.weekend) { save(times.copy(weekend=it)) }
+        if(times.enabled && DayOfWeek.entries.any { prefs.str(it.name)!=times.time(it).toString() }) {
+            Note("Deine bisherigen Einzelzeiten sind noch aktiv. Ab der nächsten Änderung gelten die beiden angezeigten Zeiten für alle Tage.")
+        }
+    }
+    Note("Ton und Vibration richten sich nach den Android-Einstellungen und dem aktiven Ruhemodus.")
 }

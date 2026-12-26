@@ -121,7 +121,7 @@ private val type=Typography(
 @Composable internal fun Settings(mode:Appearance,select:(Appearance)->Unit,open:(String)->Unit) {
     PageTitle("Einstellungen")
     Block {
-        SettingsRow(Icons.Rounded.Notifications,"Morgenbericht","Uhrzeiten je Wochentag") { open("Erinnerungen") }
+        SettingsRow(Icons.Rounded.Notifications,"Morgenbericht","Montag bis Freitag und Wochenende") { open("Erinnerungen") }
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Favorite,"Pulssensor","Bluetooth und Sprachhinweise") { open("Pulse") }
         HorizontalDivider(color=LocalBrand.current.line)
