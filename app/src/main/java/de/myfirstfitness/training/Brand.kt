@@ -107,26 +107,47 @@ private val type=Typography(
     }
 }
 
-@Composable fun BrandHeader(mode:Appearance,select:(Appearance)->Unit) {
-    val dark=LocalBrand.current.dark
-    var open by remember { mutableStateOf(false) }
+@Composable fun BrandHeader(settings:()->Unit) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Image(painterResource(if(dark) R.drawable.logo_dark else R.drawable.logo_light),
+        Image(painterResource(if(LocalBrand.current.dark) R.drawable.logo_dark else R.drawable.logo_light),
             contentDescription="My TrAIner",modifier=Modifier.width(149.dp).height(32.dp))
         Spacer(Modifier.weight(1f))
-        Box {
-            TextButton(onClick={open=true}) {
-                Icon(if(dark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                    "Darstellung wählen",Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if(dark)"DUNKEL" else "HELL",style=MaterialTheme.typography.labelMedium,color=LocalBrand.current.muted)
+        IconButton(onClick=settings) {
+            Icon(Icons.Rounded.Settings,"Einstellungen",tint=LocalBrand.current.muted)
+        }
+    }
+}
+
+@Composable internal fun Settings(mode:Appearance,select:(Appearance)->Unit,open:(String)->Unit) {
+    PageTitle("Einstellungen")
+    Block {
+        SettingsRow(Icons.Rounded.Notifications,"Morgenbericht","Uhrzeiten je Wochentag") { open("Erinnerungen") }
+        HorizontalDivider(color=LocalBrand.current.line)
+        SettingsRow(Icons.Rounded.Favorite,"Pulssensor","Bluetooth und Sprachhinweise") { open("Pulse") }
+        HorizontalDivider(color=LocalBrand.current.line)
+        SettingsRow(Icons.Rounded.Storage,"Datensicherung","Sichern, wiederherstellen und App-Version") { open("Backup") }
+    }
+    Block {
+        Head("Darstellung")
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Appearance.entries.forEach { option ->
+                FilterChip(selected=mode==option,onClick={select(option)},label={Text(option.title)})
             }
-            DropdownMenu(expanded=open,onDismissRequest={open=false},shape=ControlShape) {
-                Appearance.entries.forEach { option ->
-                    DropdownMenuItem(text={Text(option.title)},onClick={open=false;select(option)},
-                        trailingIcon={if(mode==option) Icon(Icons.Rounded.Check,"Ausgewählt")})
-                }
+        }
+    }
+}
+
+@Composable private fun SettingsRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,
+                                   subtitle:String,click:()->Unit) {
+    Surface(onClick=click,shape=ControlShape,modifier=Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Icon(icon,null,tint=LocalBrand.current.accent)
+            Column(Modifier.weight(1f)) {
+                Text(title,style=MaterialTheme.typography.titleMedium)
+                Note(subtitle)
             }
+            Icon(Icons.Rounded.ChevronRight,null,tint=LocalBrand.current.muted)
         }
     }
 }

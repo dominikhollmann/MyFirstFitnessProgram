@@ -150,3 +150,16 @@ fun Data.status(log:JSONObject):String {
 fun distanceLabel(meters:Long):String =
     if(meters<1000) "$meters m" else java.math.BigDecimal.valueOf(meters,3)
         .stripTrailingZeros().toPlainString().replace('.',',')+" km"
+
+internal data class DayResult(val label:String,val completed:Boolean)
+
+internal fun Data.dayResult(log:JSONObject):DayResult {
+    val state=status(log)
+    val completed=state=="Erledigt" || state=="Ohne Plan"
+    val label=when {
+        log.optBoolean("pending") -> state
+        completed -> log.recordedTime()
+        else -> log.recordedTime()+" · "+state
+    }
+    return DayResult(label,completed)
+}

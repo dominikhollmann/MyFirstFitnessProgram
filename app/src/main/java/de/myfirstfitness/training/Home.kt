@@ -60,7 +60,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         interactionSource=source,enabled=enabled,shape=ControlShape) { Text(t) }
 }
 
-@Composable fun SportRow(sport:String, title:String, sub:String, value:String="", action:()->Unit) {
+@Composable fun SportRow(sport:String, title:String, sub:String, value:String="", completed:Boolean=false, action:()->Unit) {
     val tint=LocalBrand.current.sport(sport)
     Surface(onClick=action,modifier=Modifier.fillMaxWidth(),shape=CardShape) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -73,6 +73,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     if(sub.isNotBlank()) Note(sub)
                     if(compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
                 }
+                if(completed) Icon(Icons.Rounded.CheckCircle,"Erledigt",tint=LocalBrand.current.accent)
                 if(!compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
             }
         }
@@ -89,6 +90,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     var imported by remember { mutableStateOf(false) }
     LaunchedEffect(imported) { if(imported) { delay(4000); imported=false } }
     var page by rememberSaveable { mutableStateOf("Heute") }
+    var settingsOrigin by rememberSaveable { mutableStateOf("Heute") }
     var day by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var selected by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<JSONObject?>(null) }
@@ -168,8 +170,13 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val review=db["coachSettings"]?.str("time").orEmpty()
     LaunchedEffect(review) { scheduleReview(ctx,review) }
     val active=live
+    val backPage=when(page) {
+        "Erinnerungen","Pulse","Backup" -> "Einstellungen"
+        "Einstellungen" -> settingsOrigin
+        else -> "Heute"
+    }
     androidx.activity.compose.BackHandler(enabled=page!="Heute" || active!=null) {
-        if(active==null) page="Heute"
+        if(active==null) page=backPage
     }
     fun details(s:JSONObject) {
         val log=db.forSession(s.str("id"))
@@ -193,8 +200,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     Active(active)
                     return@Column
                 }
-                if(page in navigation) BrandHeader(mode,selectMode)
-                else TextButton(onClick={page="Heute"}) { Text("‹  Heute") }
+                if(page in navigation) BrandHeader { settingsOrigin=page; page="Einstellungen" }
+                else TextButton(onClick={page=backPage}) { Text("‹  $backPage") }
                 when(page) {
                     "Heute" -> {
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -250,15 +257,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             }
                             if(next!=null) OutlinedButton(shape=ControlShape,onClick={page="Frei"},modifier=Modifier.fillMaxWidth()) { Text("+ Freies Training") }
                         }
-                        if(list.isNotEmpty()) Head("Tagesplan")
+                        if(list.isNotEmpty() || db.logs().any { it.str("date")==today.toString() }) Head("Tagesplan")
                         DayList(db,today,::details) { selected=it;page="Training" }
                         Block {
                             TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
                             TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
-                            TextButton(onClick={page="Pulse"}) { Text("Pulssensor  ›") }
-                            TextButton(onClick={page="Backup"}) {
-                                Text("Datensicherung  ›",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Normal)
-                            }
                         }
                     }
                     "Frei" -> {
@@ -327,6 +330,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         }
                     }
                     "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Morgenbericht"}) {imported=true;page="Heute"}
+                    "Einstellungen" -> Settings(mode,selectMode) { page=it }
+                    "Erinnerungen" -> ReminderOptions(app,db)
                     "Pulse" -> PulseScreen(app,db)
                     "Backup" -> BackupScreen(app,db,mode)
                     "Training" -> db[selected]?.let { Feedback(it,app,db,::afterLog) }
@@ -353,12 +358,20 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     if(sessions.isEmpty() && logs.isEmpty()) return
     sessions.forEach { s ->
         val activity=db.forSession(s.str("id"))
-        val status=when {
-            activity!=null -> db.status(activity)
-            db.containsKey("skip:"+s.str("id")) -> "Ausgefallen"
-            else -> "Geplant"
+        val result=activity?.let { db.dayResult(it) }
+        val sub=result?.label ?: run {
+            val skipped=db.containsKey("skip:"+s.str("id"))
+            listOf(s.slot(),s.displayTarget(),if(skipped) "Ausgefallen" else "Geplant",
+                if(skipped) "" else db.timing(s).label).filter(String::isNotBlank).joinToString(" · ")
         }
-        SportRow(s.str("sport"),s.title(),listOf(s.slot(),s.displayTarget(),status,if(activity==null)db.timing(s).label else "").filter(String::isNotBlank).joinToString(" · ")) { if(activity!=null) log("log:"+activity.str("id")) else details(s) }
+        SportRow(s.str("sport"),s.title(),sub,completed=result?.completed==true) {
+            if(activity!=null) log("log:"+activity.str("id")) else details(s)
+        }
     }
-    logs.forEach { s -> SportRow(s.str("sport"),s.title(),"✓ "+s.recordedTime()) {log("log:"+s.str("id"))} }
+    logs.forEach { s ->
+        val result=db.dayResult(s)
+        SportRow(s.str("sport"),s.title(),result.label,completed=result.completed) {
+            log("log:"+s.str("id"))
+        }
+    }
 }
