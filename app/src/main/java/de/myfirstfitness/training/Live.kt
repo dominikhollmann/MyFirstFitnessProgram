@@ -41,7 +41,7 @@ import java.util.Locale
             if(s.optBoolean("waitPulse")) {
                 Text(if(s.has("pulseBpm")) "Puls · "+s.str("pulseBpm")+" bpm"
                     else s.str("pulseState").ifEmpty { "Verbinde Pulssensor …" })
-                Note(if(s.has("pulseBpm")) "Pulssensor bereit" else "Ist die Pulsübertragung auf der Uhr aktiv?")
+                Note(if(s.has("pulseBpm")) "Pulssensor bereit" else "Sendet dein Sensor Bluetooth-Puls?")
             }
             if(s.optBoolean("gpsEnabled")) Text(if(s.optBoolean("gps")) "GPS bereit" else "Suche GPS …")
             Note("Sobald die Signale da sind, startet die Zeit automatisch. Bei einem Sofortstart läuft die Suche weiter.")

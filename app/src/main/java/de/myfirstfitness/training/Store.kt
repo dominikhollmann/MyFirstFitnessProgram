@@ -107,7 +107,7 @@ fun newLog(s: JSONObject, day: LocalDate = LocalDate.now()): JSONObject =
 fun Data.forSession(id: String) = logs().find { it.str("planId") == id && id.isNotBlank() }
 fun JSONObject.currentStep() = steps().getOrNull(optInt("index"))
 fun JSONObject.phaseTime() = optLong("elapsed") - optLong("segmentStart")
-fun JSONObject.distance() = "%.2f km".format(optDouble("meters",0.0)/1000)
+fun JSONObject.distance() = if(swim() && has("meters")) str("meters").removeSuffix(".0")+" m" else "%.2f km".format(optDouble("meters",0.0)/1000)
 fun JSONObject.containsRun() = str("sport") == "Laufen" || steps().any { it.str("sport") == "Laufen" }
 
 fun JSONObject.finishPhase() {

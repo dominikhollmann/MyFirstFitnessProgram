@@ -31,3 +31,10 @@ Keine Uhrzeit erfinden. Optional period Morgens/Vormittags/Mittags/Nachmittags/A
 route Frei/Hin und zurück/Arbeitsweg/Festes Ziel. after ist eine ID, direct oder gapMinutes nur mit after.
 drink und food sind Minutenintervalle. Aktuelle Bewertung fit: 1 viel zu leicht, 2 eher zu leicht, 3 genau richtig, 4 eher zu schwer, 5 viel zu schwer.
 effort ist die frühere Anstrengung 0-10, knees und nextKnee sind Beschwerden 0-10.`
+
+export const swimInstructions = `
+Schwimmen wird vorab gelesen und nachträglich als erledigt markiert. Plane es immer als eigene Einheit mit sport Schwimmen, ohne Pulsziele, GPS oder Live-Ansagen.
+Bei Vereinstraining nur den Termin mit occasion Vereinstraining und steps=[] anlegen. Eine bekannte Dauer über time und until abbilden, keine Uhrzeiten erfinden.
+Für eigenes Schwimmen konkrete Übungen, Bahnen und Pausen in Reihenfolge angeben. Pro Abschnitt die gesamte Strecke in meters (z. B. 4 × 50 m = 200), Pausen in seconds. Keine Beckenlänge erfinden.
+Koppeltraining mit Schwimmen in separate Einheiten aufteilen und mit after und ggf. direct verknüpfen.
+Fehlende Ist-Werte bedeuten unbekannt. Eine bestätigte Einheit zählt auch ohne Dauer, Strecke und Bewertung als absolviert.`

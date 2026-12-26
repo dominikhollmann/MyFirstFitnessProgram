@@ -45,6 +45,7 @@ Fiktive Testdaten. Für Tests Datum, Planstand und Belastung anpassen.
 - config.goal ist optional. Weglassen behält das bisherige Ziel, null entfernt es. Ein abgelaufenes Ziel verschwindet von der Startseite.
 - Nur das Datum ist für die Terminierung erforderlich. Ohne Uhrzeit ist die Einheit am ganzen Tag möglich. Lokale Angaben verwenden JJJJ-MM-TT und HH:mm. Bei festem Start mit `time` sind `until` für das Ende des Zeitfensters und `remind` als Vorlauf in Minuten optional. Ohne feste Uhrzeit erscheint die Einheit im Morgenbericht. `drink` und `food` sind positive Zeitintervalle in Minuten.
 - Sportarten sind Radfahren, Laufen, Schwimmen, Krafttraining, Wechsel, Bouldern, Wandern und Sonstiges. Ein Abschnitt kann eine abweichende Sportart per sport enthalten.
+- Schwimmen ist eine separate manuelle Einheit. Für Vereinstraining genügt `steps: []` mit Termin. Für eigene Schwimmpläne pro Abschnitt die Gesamtdistanz in Metern angeben, Pausen in Sekunden. Keine Pulsvorgaben. Andere Sportarten mit `after` anschließen.
 - Pro Abschnitt genau ein Ziel aus seconds, meters oder reps. Pausen als eigene Zeitabschnitte eingeben. Optionale Felder low und high stehen gemeinsam für einen Zielpulsbereich. speedMps ist eine geschätzte Geschwindigkeit in Metern pro Sekunde.
 - Die Route „Hin und zurück“ verwendet die aufgezeichnete Strecke und die verbleibenden Abschnitte. Ohne diese Angabe gilt „Frei“. Die Wegzeit für feste Ziele ist noch nicht implementiert.
 

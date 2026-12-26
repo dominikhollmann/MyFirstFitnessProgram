@@ -6,6 +6,12 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 val sports = listOf("Radfahren", "Laufen", "Schwimmen", "Krafttraining", "Wechsel", "Bouldern", "Wandern", "Sonstiges")
+internal val liveSports = sports - setOf("Wechsel","Schwimmen")
+internal fun JSONObject.swim() = str("sport")=="Schwimmen"
+internal fun JSONObject.hasSwim() = swim() || steps().any { it.swim() }
+internal fun JSONObject.manualSwim() = optBoolean("manual") && swim()
+internal fun JSONObject.recordedTime() = if(has("elapsed")) clock(getLong("elapsed")) else "Ohne Zeitangabe"
+
 val exercises = listOf("Plank", "Sit-ups", "Liegestütze", "Klimmzüge", "Stuhlkniebeuge", "Rudern mit Band")
 val routes = listOf("Frei", "Hin und zurück", "Arbeitsweg", "Festes Ziel")
 fun JSONArray.rows() = List(length()) { getJSONObject(it) }
@@ -59,7 +65,7 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
         s.limit("remind", 0, 1440)
         s.limit("drink", 1, 600)
         s.limit("food", 1, 600)
-        require(s.steps().size in 1..300) { "Abschnitte fehlen" }
+        require(s.getJSONArray("steps").length() in (if(s.swim()) 0 else 1)..300) { "Abschnitte fehlen" }
         for (x in s.steps()) {
             require(x.str("name").isNotBlank() && x.str("name").length <= 100)
             require(x.optString("sport", s.str("sport")) in sports)

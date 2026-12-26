@@ -244,8 +244,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                                     Note(listOf(next.str("sport").takeUnless { it==next.title() },next.displayTarget()).filterNotNull().joinToString(" · "))
                                     db.timing(next).label.takeIf(String::isNotBlank)?.let { Text(it,color=LocalBrand.current.warning) }
                                 }
-                                Primary(if(next==null)"Freies Training" else "Training starten") {
-                                    if(next==null)page="Frei" else begin(next)
+                                Primary(if(next==null)"Freies Training" else if(next.hasSwim()) "Training ansehen" else "Training starten") {
+                                    if(next==null)page="Frei" else if(next.hasSwim()) details(next) else begin(next)
                                 }
                             }
                             if(next!=null) OutlinedButton(shape=ControlShape,onClick={page="Frei"},modifier=Modifier.fillMaxWidth()) { Text("+ Freies Training") }
@@ -255,7 +255,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Block {
                             TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
                             TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
-                            TextButton(onClick={page="Pulse"}) { Text("Pulssensor & Uhr  ›") }
+                            TextButton(onClick={page="Pulse"}) { Text("Pulssensor  ›") }
                             TextButton(onClick={page="Backup"}) {
                                 Text("Datensicherung  ›",color=MaterialTheme.colorScheme.onSurface,fontWeight=FontWeight.Normal)
                             }
@@ -264,9 +264,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     "Frei" -> {
                         PageTitle("Freies Training")
                         Note("Wähle die Sportart. Bei Bedarf verbindet die App vor dem Start Pulssensor und GPS.")
-                        val recent=db.logs().firstOrNull { it.str("sport") in sports && it.str("sport")!="Wechsel" }?.str("sport") ?: "Laufen"
+                        val recent=db.logs().firstOrNull { it.str("sport") in liveSports }?.str("sport") ?: "Laufen"
                         Primary("$recent starten") { begin(JSONObject().put("sport",recent)) }
-                        sports.filter { it!="Wechsel" && it!=recent }.forEach { sport ->
+                        liveSports.filter { it!=recent }.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
                         }
                     }
@@ -312,12 +312,19 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         PageTitle(s.title())
                         Note(s.dayLabel()+" · "+s.slot()+" · "+s.str("sport"))
                         db.timing(s).label.takeIf(String::isNotBlank)?.let { Note(it) }
-                        Block { s.steps().forEach { x ->
+                        if(s.hasSwim()) Note("Ohne Live-Aufzeichnung · "+s.targetLabel())
+                        if(s.steps().isNotEmpty()) Block { s.steps().forEach { x ->
                             Text(x.str("name")+" · "+stepLabel(x))
-                            if(x.has("low")) Note("Zielpuls "+x.str("low")+"–"+x.str("high"))
+                            if(!s.hasSwim() && x.has("low")) Note("Zielpuls "+x.str("low")+"–"+x.str("high"))
                         } }
-                        Primary("Training starten") { begin(s) }
-                        TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
+                        if(s.hasSwim()) {
+                            if(s.str("date")<=today.toString()) Primary("Als erledigt markieren") {
+                                day=s.str("date"); page="Nachtragen"
+                            }
+                        } else {
+                            Primary("Training starten") { begin(s) }
+                            TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
+                        }
                     }
                     "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Morgenbericht"}) {imported=true;page="Heute"}
                     "Pulse" -> PulseScreen(app,db)
@@ -353,5 +360,5 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         }
         SportRow(s.str("sport"),s.title(),listOf(s.slot(),s.displayTarget(),status,if(activity==null)db.timing(s).label else "").filter(String::isNotBlank).joinToString(" · ")) { if(activity!=null) log("log:"+activity.str("id")) else details(s) }
     }
-    logs.forEach { s -> SportRow(s.str("sport"),s.title(),"✓ "+clock(s.optLong("elapsed"))) {log("log:"+s.str("id"))} }
+    logs.forEach { s -> SportRow(s.str("sport"),s.title(),"✓ "+s.recordedTime()) {log("log:"+s.str("id"))} }
 }

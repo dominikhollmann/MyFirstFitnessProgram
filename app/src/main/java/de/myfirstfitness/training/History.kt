@@ -29,3 +29,15 @@ fun JSONObject.correctTotals(duration:String, km:String):JSONObject? {
     updated.put("elapsed",total).put("meters",distance?.times(1000)).remove("pending")
     return updated
 }
+
+internal fun JSONObject.swimTotals(minutes:String,meters:String):JSONObject? {
+    val duration=minutes.toLongOrNull()
+    val distance=meters.toLongOrNull()
+    if(minutes.isNotEmpty() && (duration==null || duration !in 1..1440)) return null
+    if(meters.isNotEmpty() && (distance==null || distance !in 1..2_000_000)) return null
+    return copyJson().apply {
+        put("elapsed",duration?.times(60))
+        put("meters",distance)
+        remove("pending")
+    }
+}
