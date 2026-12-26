@@ -154,15 +154,19 @@ fun distanceLabel(meters:Long):String =
     if(meters<1000) "$meters m" else java.math.BigDecimal.valueOf(meters,3)
         .stripTrailingZeros().toPlainString().replace('.',',')+" km"
 
-internal data class DayResult(val label:String,val completed:Boolean)
+internal enum class DayMark { COMPLETE, PARTIAL, SKIPPED }
+
+internal fun Data.unrecordedMark(session:JSONObject):DayMark? =
+    if(containsKey("skip:"+session.str("id"))) DayMark.SKIPPED else null
+
+internal data class DayResult(val label:String,val mark:DayMark?)
 
 internal fun Data.dayResult(log:JSONObject):DayResult {
     val state=status(log)
-    val completed=state=="Erledigt" || state=="Ohne Plan"
-    val label=when {
-        log.optBoolean("pending") -> state
-        completed -> log.recordedTime()
-        else -> log.recordedTime()+" · "+state
+    return when(state) {
+        "Erledigt","Ohne Plan" -> DayResult(log.recordedTime(),DayMark.COMPLETE)
+        "Teilweise absolviert" -> DayResult(log.recordedTime()+" · "+state,DayMark.PARTIAL)
+        "Messwerte ausstehend" -> DayResult(state,null)
+        else -> DayResult(log.recordedTime()+" · "+state,null)
     }
-    return DayResult(label,completed)
 }

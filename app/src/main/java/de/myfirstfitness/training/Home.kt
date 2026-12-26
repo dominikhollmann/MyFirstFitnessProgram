@@ -60,7 +60,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         interactionSource=source,enabled=enabled,shape=ControlShape) { Text(t) }
 }
 
-@Composable fun SportRow(sport:String, title:String, sub:String, value:String="", completed:Boolean=false, action:()->Unit) {
+@Composable internal fun SportRow(sport:String, title:String, sub:String, value:String="", mark:DayMark?=null, action:()->Unit) {
     val tint=LocalBrand.current.sport(sport)
     Surface(onClick=action,modifier=Modifier.fillMaxWidth(),shape=CardShape) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -73,7 +73,12 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     if(sub.isNotBlank()) Note(sub)
                     if(compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
                 }
-                if(completed) Icon(Icons.Rounded.CheckCircle,"Erledigt",tint=LocalBrand.current.accent)
+                when(mark) {
+                    DayMark.COMPLETE -> Icon(Icons.Rounded.CheckCircle,"Erledigt",tint=LocalBrand.current.accent)
+                    DayMark.PARTIAL -> Icon(Icons.Rounded.Contrast,null,tint=LocalBrand.current.warning)
+                    DayMark.SKIPPED -> Icon(Icons.Rounded.Cancel,null,tint=LocalBrand.current.error)
+                    null -> Unit
+                }
                 if(!compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
             }
         }
@@ -334,18 +339,19 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     sessions.forEach { s ->
         val activity=db.forSession(s.str("id"))
         val result=activity?.let { db.dayResult(it) }
+        val mark=if(result!=null) result.mark else db.unrecordedMark(s)
         val sub=result?.label ?: run {
-            val skipped=db.containsKey("skip:"+s.str("id"))
+            val skipped=mark==DayMark.SKIPPED
             listOf(s.slot(),s.displayTarget(),if(skipped) "Ausgefallen" else "Geplant",
                 if(skipped) "" else db.timing(s).label).filter(String::isNotBlank).joinToString(" · ")
         }
-        SportRow(s.str("sport"),s.title(),sub,completed=result?.completed==true) {
+        SportRow(s.str("sport"),s.title(),sub,mark=mark) {
             if(activity!=null) log("log:"+activity.str("id")) else details(s)
         }
     }
     logs.forEach { s ->
         val result=db.dayResult(s)
-        SportRow(s.str("sport"),s.title(),result.label,completed=result.completed) {
+        SportRow(s.str("sport"),s.title(),result.label,mark=result.mark) {
             log("log:"+s.str("id"))
         }
     }
