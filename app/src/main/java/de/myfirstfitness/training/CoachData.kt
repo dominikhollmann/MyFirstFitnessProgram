@@ -67,14 +67,14 @@ internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null):JSONObjec
             }))
     }
     val older=history.filter { it.str("date")<start }.groupBy { it.str("sport") }.map { (sport,logs)->
-        JSONObject().put("sport",sport).put("count",logs.size).put("seconds",logs.sumOf { it.optLong("elapsed") })
-            .put("meters",logs.sumOf { it.optLong("meters") })
+        JSONObject().put("sport",sport).put("count",logs.size).put("seconds",logs.filter { it.has("elapsed") }.takeIf { it.isNotEmpty() }?.sumOf { it.getLong("elapsed") })
+            .put("meters",logs.filter { it.has("meters") }.takeIf { it.isNotEmpty() }?.sumOf { it.optLong("meters") })
     }
     val checks=filterKeys { it.startsWith("check:") && it.substringAfter(":")>=start }.mapValues {
         it.value.fields("Müdigkeit Muskelkater Motivation Beschwerden")
     }
     val previous=messages().takeLast(8).map { it.fields("question message") }
-    return JSONObject().put("today",today.toString()).put("sessions",JSONArray(sessions))
+    return JSONObject().put("today",today.toString()).put("offlineSwim",true).put("sessions",JSONArray(sessions))
         .put("goal",plan().optJSONObject("goal")?.fields("label date"))
         .put("profile",get("profile")?.fields(profileFields.joinToString(" ")))
         .put("activities",JSONArray(recent)).put("older",JSONArray(older)).put("checks",JSONObject(checks))
@@ -107,6 +107,12 @@ internal fun Data.coachProposal(answer:JSONObject,today:LocalDate):JSONObject? {
         editable(id)
         require(raw.getString("date")>=today.toString() && raw.str("title").isNotBlank())
         val s=raw.fields(sessionFields).put("steps",JSONArray(raw.getJSONArray("steps").rows().map { it.fields(stepFields) }))
+        if(s.hasSwim()) {
+            require(s.swim() && s.steps().all { !it.has("sport") || it.swim() }) {
+                "Bitte Schwimmen und andere Sportarten als separate Einheiten planen."
+            }
+            s.steps().forEach { it.remove("low"); it.remove("high") }
+        }
         entries[id]=s
     }
     val result=JSONObject().put("schemaVersion",1).put("basePlanId",current.optString("proposalId","initial"))

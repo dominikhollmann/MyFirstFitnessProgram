@@ -81,6 +81,8 @@ private fun List<JSONObject>.distanceTarget():Long {
 fun JSONObject.targetLabel():String {
     val steps = steps()
     return when {
+        swim() && steps.isEmpty() -> "Vereinstraining"
+        swim() && steps.any { it.has("meters") } -> distanceLabel(steps.sumOf { it.optLong("meters") })
         steps.all { it.has("seconds") } -> clock(seconds())+" min"
         steps.distanceTarget()>0 -> distanceLabel(steps.distanceTarget())
         else -> steps.size.toString()+" Abschnitte"
@@ -118,6 +120,7 @@ private fun shortTime(actual:Long,target:Long) =
 
 fun JSONObject.partial(log: JSONObject): Boolean {
     val steps=steps()
+    if(swim() && log.manualSwim()) return false
     val recorded=log.steps()
     if (recorded.isNotEmpty() && log.optJSONObject("source")?.str("id")==str("id") && !log.optBoolean("manual")) {
         for ((i,step) in recorded.withIndex()) {

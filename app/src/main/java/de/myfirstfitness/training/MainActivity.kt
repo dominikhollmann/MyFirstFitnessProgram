@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) launchScreen.value = intent.action
+        getSystemService(android.app.NotificationManager::class.java).deleteNotificationChannel("watch-instructions")
         enableEdgeToEdge()
         setContent { TrainerTheme() }
     }

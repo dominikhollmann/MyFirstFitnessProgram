@@ -15,17 +15,15 @@ Unter **Coach** lassen sich Training und Wochenplanung im Chat besprechen. Der C
 
 ## Bluetooth-Pulssensor
 
-1. Pulsübertragung am Sensor aktivieren. Eine Testverbindung in nRF Connect vorher trennen. Die Kopplung mit Mi Fitness kann bestehen bleiben.
-2. Unter **Heute → Pulssensor & Uhr** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
-3. Bei neuen Einheiten wartet die App auf den eingerichteten Pulssensor und bei Outdoor-Training mit freigegebenem GPS auf eine aktuelle Position. Erst dann beginnen Trainingszeit, Abschnitt und Aufzeichnung. **Sofort starten** überspringt das Warten und lässt die Suche weiterlaufen. **Abbrechen** beendet die Vorbereitung ohne Eintrag. Nach Signalverlust läuft die Einheit weiter und die App versucht erneut, den Sensor zu erreichen. Bei manueller Pause werden keine Pulswerte gespeichert.
+1. Brustgurt anlegen oder die Bluetooth-LE-Pulsübertragung am Sensor aktivieren. Das Gerät muss den Heart Rate Service (0x180D) mit Heart Rate Measurement (0x2A37) anbieten.
+2. Unter **Heute → Pulssensor** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
+3. Bei neuen Einheiten wartet die App auf den eingerichteten Pulssensor und bei Outdoor-Training mit freigegebenem GPS auf eine aktuelle Position. Erst dann beginnen Trainingszeit, Abschnitt und Aufzeichnung. **Sofort starten** überspringt das Warten und lässt die Suche weiterlaufen. **Abbrechen** beendet die Vorbereitung ohne Eintrag. Nach Signalverlust läuft die Einheit weiter und die App versucht erneut, den Sensor zu erreichen. Nach zehn Sekunden ohne Messwert meldet die App den Ausfall und später den erneuten Empfang per Sprache. Bei manueller Pause werden keine Pulswerte gespeichert.
 
 Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 15 Sekunden durchgehend außerhalb des Bereichs folgt ein Sprachhinweis. Die Verzögerung lässt sich unter **Pulssensor** anpassen oder abschalten. Der Verlauf zeigt Durchschnitt, Maximum, Messdauer und bei Zielvorgaben die Zeit darunter, darin und darüber. Längere Messlücken werden nicht aufgefüllt. Der Coach erhält die Zusammenfassung, keine einzelnen Pulswerte oder Bluetooth-Adressen.
 
-## Trainingshinweise auf der Uhr
+## Schwimmen
 
-Unter **Heute → Pulssensor & Uhr** sind die Hinweise standardmäßig eingeschaltet. My TrAIner in Mi Fitness für App-Benachrichtigungen zulassen und **Testbenachrichtigung senden** wählen. Die Bestätigung am Handy zeigt den Versand an Android. Den Empfang auf der Uhr separat prüfen.
-
-Der Kanal **Trainingshinweise für die Uhr** ist am Handy standardmäßig lautlos. Bei Start, Abschnittswechsel, Pause, Fortsetzung, Pulswarnung, Wendepunkt und Abschluss ersetzt eine neue Meldung die bisherige. Die laufende Anzeige und die Sprachansagen sind unabhängig davon. Die Uhr benötigt für diesen Weg das verbundene Handy.
+Vor dem Training unter **Heute → Training ansehen** den Ablauf mit Bahnen und Pausen lesen. Beim Vereinstraining reicht der Termin. Am Becken bleibt das Handy in der Tasche. Nachher **Als erledigt markieren** wählen und mit oder ohne Zeit, Meter, Belastung, Knieangabe und Notiz speichern. Für ungeplantes Schwimmen **Einheit nachtragen** verwenden. Im Verlauf lassen sich Angaben nachholen.
 
 ## Darstellung
 

@@ -1,5 +1,5 @@
 import {cost, rates} from "./ledger.mjs"
-import {instructions,format} from "./format.mjs"
+import {instructions,format,swimInstructions} from "./format.mjs"
 
 export async function generate(body,ledger,env,request=(url,options)=>fetch(url,options)) {
   const {id,kind,context,message}=body
@@ -12,7 +12,7 @@ export async function generate(body,ledger,env,request=(url,options)=>fetch(url,
   if (!rates.has(model) || !env.OPENAI_API_KEY) return result(503)
   const maxOutput=kind==="chat" ? 2800 : 6500
   if (ledger.status().remaining<cost(model,0,maxOutput)) return result(402)
-  const input={model,instructions,input:JSON.stringify({context,kind,message})}
+  const input={model,instructions:context.offlineSwim===true ? instructions+swimInstructions : instructions,input:JSON.stringify({context,kind,message})}
   let stage="count"
   let failure
   async function post(path,payload) {

@@ -88,3 +88,12 @@ test("Cloudflare-compatible redirect handling and sanitized provider errors",asy
   assert.ok(!JSON.stringify(result).includes("Private details"))
   assert.equal(l.status().remaining,limit)
 })
+
+test("offline swimming is only offered to compatible clients",async()=>{
+  for (const enabled of [false,true]) {
+    const calls=[]
+    await generate({...job,context:enabled?{offlineSwim:true}:{}},ledger(),env,provider(calls))
+    assert.equal(calls.length,2)
+    for (const call of calls) assert.equal(call.instructions.includes("steps=[]"),enabled)
+  }
+})

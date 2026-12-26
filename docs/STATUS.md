@@ -9,11 +9,12 @@ Erste technische Version. Die öffentliche Dokumentation verwendet nur allgemein
 - Freier und geplanter Start, Zeit- und Distanzabschnitte, Wiederholungen, Pausen, Übungswechsel, ausgewählte Übungshinweise und manuelle Nachträge
 - Lokale GPS-Punktaufzeichnung, Audiofokus und Ansagen, Wendehinweis für geplante Hin- und Rückwege
 - Tagescheck, Packhinweise und Benachrichtigungen, Coach mit Planvorschau sowie lokale Datensicherung und Wiederherstellung über den Android-Dateidialog
+- Steuerung am Handy mit Sprachansagen, optionaler Bluetooth-Puls, Schwimmen zum Nachlesen und manuellen Abhaken
 
 ## Noch offen
 
 - Geräteprüfung für GPS, Entsperren, Akku, Sprachsynthese mit Musik, Bluetooth und Erinnerungszeit. Benachrichtigungen sind zeitlich nicht garantiert.
-- Live-Sensoren, Health Connect und Uhren-App einschließlich Offline-Schwimmen und zuverlässiger Übernahme bei verspäteter Synchronisation
+- Health Connect und zuverlässige Übernahme bei verspäteter Synchronisation
 - Vollständige Routenzeitberechnung, Wechselanalyse, Schwimmausdruck, Übungsanimationen, Erweiterung des Dashboards und langfristige Zielverfolgung
 - Einmalige Migration alter Daten
 - Belastungstests für lange Historien und große Sicherungen, Bedienung mit vergrößerter Schrift und Screenreader

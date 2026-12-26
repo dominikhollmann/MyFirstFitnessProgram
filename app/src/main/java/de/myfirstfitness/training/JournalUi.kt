@@ -56,27 +56,40 @@ import java.util.Locale
     Note(fitLabels.getOrNull(value-1) ?: "Viel zu leicht  ·  Genau richtig  ·  Viel zu schwer")
 }
 
+@Composable private fun SwimFields(minutes:String,meters:String,onMinutes:(String)->Unit,onMeters:(String)->Unit) {
+    OutlinedTextField(minutes,{if(minuteInput.matches(it)) onMinutes(it)},
+        label={Text("Dauer in Minuten (optional)")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+    OutlinedTextField(meters,{if(minuteInput.matches(it)) onMeters(it)},
+        label={Text("Strecke in Metern (optional)")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
+        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+}
+
 @Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:(JSONObject?)->Unit) {
     var fit by rememberSaveable {mutableIntStateOf(s.optInt("fit"))}
-    var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",0))}
+    var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",if(s.manualSwim()) -1 else 0))}
     var note by rememberSaveable {mutableStateOf(s.str("note"))}
     var planId by rememberSaveable {mutableStateOf(s.str("planId"))}
     val scope=rememberCoroutineScope()
     var deleting by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
-    var duration by rememberSaveable { mutableStateOf(clock(s.optLong("elapsed"))) }
+    var duration by rememberSaveable { mutableStateOf(if(s.manualSwim()) {
+        if(s.has("elapsed")) (s.getLong("elapsed")/60).toString() else ""
+    } else clock(s.optLong("elapsed"))) }
     var km by rememberSaveable { mutableStateOf(if(s.has("meters")) java.math.BigDecimal.valueOf(s.getDouble("meters"))
-        .movePointLeft(3).stripTrailingZeros().toPlainString().replace('.',',') else "") }
+        .movePointLeft(if(s.manualSwim()) 0 else 3).stripTrailingZeros().toPlainString().replace('.',',') else "") }
     var error by remember { mutableStateOf("") }
-    val corrected=if(editing) s.correctTotals(duration,km) else s
+    val corrected=if(!editing) s else if(s.manualSwim()) s.swimTotals(duration,km) else s.correctTotals(duration,km)
     val choices=db.candidates(s)
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
     PageTitle(s.title())
     s.optJSONObject("heartRate")?.let { PulseReport(it) }
-    Note(s.str("date")+" · "+clock(s.optLong("elapsed"))+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
+    Note(s.str("date")+" · "+s.recordedTime()+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
     TextButton(onClick={editing=!editing;error=""}) {Text(if(editing) "Änderungen an Messwerten verwerfen" else "Dauer und Strecke bearbeiten")}
-    if(editing) Block {
+    if(editing && s.manualSwim()) Block {
+        SwimFields(duration,km,{duration=it},{km=it})
+    } else if(editing) Block {
         OutlinedTextField(duration,{duration=it},label={Text("Minuten:Sekunden")},singleLine=true,modifier=Modifier.fillMaxWidth())
         OutlinedTextField(km,{if(distanceInput.matches(it)) km=it},label={Text("Kilometer (optional)")},
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -110,7 +123,7 @@ import java.util.Locale
     if(ask && !decided) Note("Bitte eine Einheit oder „Ohne Plan“ auswählen.")
     Primary("Speichern",enabled=!ask || decided) {
         if(corrected==null) {
-            error="Bitte Dauer in Minuten und Sekunden sowie die Entfernung prüfen."
+            error="Bitte Dauer und Strecke prüfen."
             return@Primary
         }
         val assigned=choices.find { it.str("id")==planId }
@@ -145,12 +158,13 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     var km by rememberSaveable {mutableStateOf("")}
     var note by rememberSaveable {mutableStateOf("")}
     var fit by rememberSaveable {mutableIntStateOf(0)}
-    var knees by rememberSaveable {mutableIntStateOf(0)}
+    val swimming=sport=="Schwimmen"
+    var knees by rememberSaveable(swimming) {mutableIntStateOf(if(swimming) -1 else 0)}
     var error by remember {mutableStateOf(false)}
-    PageTitle("Einheit nachtragen")
+    PageTitle(if(swimming) "Schwimmen nachtragen" else "Einheit nachtragen")
     Block {
         if(plan==null) Row(Modifier.horizontalScroll(rememberScrollState())) {
-            sports.forEach { n -> FilterChip(sport==n,{sport=n},{Text(n)},Modifier.padding(end=5.dp)) }
+            sports.forEach { n -> FilterChip(sport==n,{if(swimming!=(n=="Schwimmen")) km="";sport=n;error=false},{Text(n)},Modifier.padding(end=5.dp)) }
         } else Text(plan.title())
         val selected = LocalDate.parse(date)
         val dateLabel = selected.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
@@ -166,26 +180,36 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
             Spacer(Modifier.width(8.dp))
             Text("Datum · $dateLabel")
         }
-        OutlinedTextField(minutes,{if (minuteInput.matches(it)) minutes=it},
-            label={Text("Dauer in Minuten")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-        OutlinedTextField(km,{if (distanceInput.matches(it)) km=it},
-            label={Text("Kilometer (optional)")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+        if(swimming) {
+            Note("Alle Angaben sind freiwillig.")
+            SwimFields(minutes,km,{minutes=it},{km=it})
+        } else {
+            OutlinedTextField(minutes,{if (minuteInput.matches(it)) minutes=it},
+                label={Text("Dauer in Minuten")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+            OutlinedTextField(km,{if (distanceInput.matches(it)) km=it},
+                label={Text("Kilometer (optional)")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+        }
         FitScore(fit){fit=it}
         Score("Kniebeschwerden",knees){knees=it}
         OutlinedTextField(note,{note=it},label={Text("Notiz (optional)")},modifier=Modifier.fillMaxWidth())
     }
     if(error) Notice("Eintrag nicht gespeichert","Bitte Datum, Dauer und Strecke prüfen.")
-    Primary("Speichern") {
-        val duration=minutes.toLongOrNull()
-        val distance=km.replace(',','.').toDoubleOrNull()
+    Primary(if(swimming && plan!=null) "Als erledigt speichern" else "Speichern") {
         val d=runCatching { LocalDate.parse(date) }.getOrNull()
-        if(d==null || d>LocalDate.now() || duration==null || duration !in 1..1440 ||
-            (km.isNotBlank() && (distance==null || distance !in 0.0..2000.0))) error=true
+        if(d==null || d>LocalDate.now()) { error=true; return@Primary }
+        val base=newLog(plan ?: JSONObject().put("sport",sport),d)
+        val log=if(swimming) base.swimTotals(minutes,km) else {
+            val duration=minutes.toLongOrNull()
+            val distance=km.replace(',','.').toDoubleOrNull()
+            if(duration==null || duration !in 1..1440 ||
+                (km.isNotBlank() && (distance==null || distance !in 0.0..2000.0))) null
+            else base.put("elapsed",duration*60).put("meters",distance?.times(1000))
+        }
+        if(log==null) error=true
         else {
-            val log=newLog(plan ?: JSONObject().put("sport",sport),d)
-                .put("elapsed",duration*60).put("meters",distance?.times(1000))
+            log
                 .put("fit",fit.takeIf {it>0}).put("knees",knees.takeIf {it>=0}).put("manual",true)
                 .put("note",note)
             app.put("log:"+log.str("id"),log)
@@ -228,7 +252,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         Block {
             Text(s.dayLabel()+" · "+s.title()+" – hast du trainiert?")
             TextButton(onClick={manual(s.str("id"))}) { Text("Ja, nachtragen") }
-            TextButton(onClick={
+            if(!s.swim()) TextButton(onClick={
                 val log=newLog(s,LocalDate.parse(s.str("date"))).put("pending",true).put("elapsed",null).put("meters",null)
                 app.put("log:"+log.str("id"),log)
             }) {Text("Ja, auf Messwerte warten")}
@@ -272,17 +296,22 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     Block {
         Head("Letzte 7 Tage")
         val times=(0..6).map { i->week.filter { it.str("date")==start.plusDays(i.toLong()).toString() }.sumOf {it.optLong("elapsed")} }
-        Text((times.sum()/60).toString()+" min · %.1f km".format(week.sumOf { it.optDouble("meters",0.0) }/1000))
+        val unknown=week.filter { it.manualSwim() && (!it.has("elapsed") || !it.has("meters")) }
+        val totalTime=if(week.isNotEmpty() && week.none { it.has("elapsed") }) "–" else (times.sum()/60).toString()
+        val totalKm=if(week.isNotEmpty() && week.none { it.has("meters") }) "–" else "%.1f".format(week.sumOf { it.optDouble("meters",0.0) }/1000)
+        Text("$totalTime min · $totalKm km")
+        if(unknown.isNotEmpty()) Note("Summen enthalten nur eingetragene Zeiten und Strecken.")
         times.forEachIndexed { i,t ->
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(start.plusDays(i.toLong()).format(DateTimeFormatter.ofPattern("EE",Locale.GERMAN)),Modifier.width(38.dp))
                 LinearProgressIndicator(progress={t.toFloat()/times.max().coerceAtLeast(1)},modifier=Modifier.weight(1f))
-                Text("  "+(t/60)+" min",fontSize=13.sp)
+                val missing=unknown.any { !it.has("elapsed") && it.str("date")==start.plusDays(i.toLong()).toString() }
+                Text(if(t==0L && missing) "  –" else "  "+(t/60)+" min",fontSize=13.sp)
             }
         }
     }
     Head("Verlauf")
     if(logs.isNotEmpty()) Note("Zum Bearbeiten oder Löschen eine Aktivität antippen.")
     if(logs.isEmpty()) Note("Noch keine passenden Aktivitäten.")
-    logs.forEach { s -> SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else clock(s.optLong("elapsed"))+" · "+db.status(s)) {open("log:"+s.str("id"))} }
+    logs.forEach { s -> SportRow(s.str("sport"),s.title(),s.str("date")+" · "+if(s.optBoolean("pending")) "Messwerte ausstehend" else s.recordedTime()+" · "+db.status(s)) {open("log:"+s.str("id"))} }
 }

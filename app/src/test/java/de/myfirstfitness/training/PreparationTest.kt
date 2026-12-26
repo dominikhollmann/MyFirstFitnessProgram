@@ -5,39 +5,12 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
-class TrainingCuesTest {
+class PreparationTest {
     private fun session()=newLog(JSONObject().put("sport","Krafttraining")
         .put("steps",JSONArray()
             .put(JSONObject().put("name","Pause").put("seconds",45))
             .put(JSONObject().put("name","Sit-ups").put("reps",10))
             .put(JSONObject().put("name","Laufen").put("meters",500).put("low",120).put("high",140))))
-
-    @Test fun instructionsFollowActualProgress() {
-        val s=session()
-        assertEquals(Cue("1/3 · Pause","45 Sek. · Danach: Sit-ups"),s.currentCue())
-        s.put("elapsed",45).finishPhase()
-        assertEquals(Cue("2/3 · Sit-ups","10 Wdh."),s.currentCue())
-        s.finishPhase()
-        s.put("meters",200)
-        assertEquals(Cue("3/3 · Laufen","300 m · 120–140 bpm"),s.currentCue())
-        s.put("paused",true)
-        assertEquals("Training pausiert",s.currentCue().title)
-        assertTrue(s.previousPhase())
-        assertTrue(s.currentCue().detail.contains("Sit-ups"))
-        s.put("complete",true)
-        assertTrue(s.currentCue().title.contains("Abschnitte"))
-        assertTrue(s.endCue().detail.contains("00:45"))
-    }
-
-    @Test fun freeAndTimeBased() {
-        val s=newLog(JSONObject().put("sport","Laufen"))
-        assertEquals("Laufen",s.currentCue().title)
-        val timed=session()
-        timed.currentStep()!!.put("seconds",180)
-        assertTrue(timed.currentCue().detail.startsWith("3 Min."))
-        timed.put("elapsed",30)
-        assertTrue(timed.currentCue().detail.startsWith("02:30"))
-    }
 
     @Test fun onlyWaitForConfiguredSensorsOnNewSessions() {
         assertFalse(needsPreparation(false,false,false))
@@ -66,8 +39,18 @@ class TrainingCuesTest {
         assertFalse(session().put("waitPulse",true).sensorsReady())
     }
 
-    @Test fun optionalCues() {
-        assertTrue(emptyMap<String,JSONObject>().cuesEnabled())
-        assertFalse(mapOf("watchSettings" to JSONObject().put("enabled",false)).cuesEnabled())
+    @Test fun signalOnlyAnnouncesSustainedDropoutsOnce() {
+        val signal=PulseSignal()
+        assertNull(signal.check(12000))
+        assertNull(signal.sample(13000))
+        assertNull(signal.check(22999))
+        assertNull(signal.sample(22999))
+        assertEquals("Pulssignal verloren",signal.check(32999))
+        assertNull(signal.check(50000))
+        assertEquals("Pulssignal wieder da",signal.sample(51000))
+        assertNull(signal.sample(52000))
+        signal.reset()
+        assertNull(signal.check(90000))
+        assertNull(signal.sample(91000))
     }
 }

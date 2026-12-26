@@ -74,7 +74,7 @@ private fun Context.savedSensor():Sensor? {
                 manager?.getConnectedDevices(BluetoothProfile.GATT)?.forEach { add(it,null,false) }
                 scanner.startScan(callback)
                 delay(15_000)
-                status=if(found.isEmpty()) "Kein Gerät gefunden. Prüfe die Pulsübertragung auf der Uhr." else "Suche beendet"
+                status=if(found.isEmpty()) "Kein Gerät gefunden. Prüfe, ob dein Sensor Bluetooth-Puls sendet." else "Suche beendet"
                 scanning=false
             } catch(_:SecurityException) {
                 status="Bluetooth-Berechtigung fehlt"
@@ -104,12 +104,11 @@ private fun Context.savedSensor():Sensor? {
         }
     }
 
-    PageTitle("Pulssensor & Uhr")
-    WatchOptions(app,db)
+    PageTitle("Pulssensor")
     Block {
         Head(saved?.name ?: "Bluetooth-Puls")
-        Note(if(saved==null) "Aktiviere die Pulsübertragung auf der Uhr. Wähle dein Gerät aus. Der erste gültige Messwert speichert die Auswahl auf diesem Handy."
-            else "Automatische Verbindung beim Trainingsstart. Aktiviere vorher die Pulsübertragung auf der Uhr.")
+        Note(if(saved==null) "Lege den Brustgurt an oder aktiviere die Bluetooth-Pulsübertragung am Sensor. Wähle dein Gerät aus. Der erste gültige Messwert speichert die Auswahl auf diesem Handy."
+            else "Automatische Verbindung beim Trainingsstart. Zum Wechseln einen anderen Sensor suchen und auswählen.")
         if(selected!=null && selected?.address!=saved?.address) Text("Prüfe "+selected?.name)
         if(status.isNotEmpty()) Text(status)
         if(selected!=null && saved?.address==selected?.address && status.endsWith(" bpm")) {
@@ -145,37 +144,6 @@ private fun Context.savedSensor():Sensor? {
                     },label={Text(if(seconds==0) "Aus" else "$seconds s")},modifier=Modifier.weight(1f))
                 }
             }
-        }
-    }
-}
-
-@Composable private fun WatchOptions(app:TrainingApp,db:Data) {
-    val enabled=db.cuesEnabled()
-    val cues=remember { TrainingCues(app) }
-    var status by remember { mutableStateOf("") }
-    fun test() {
-        status=if(cues.show(Cue("Test · Intervall 1/3","Locker laufen · 2 Min. · 120–140 bpm"),temporary=true))
-            "Test gesendet. Prüfe, ob er auf der Uhr erscheint."
-        else "Bitte Benachrichtigungen und den Kanal für Trainingshinweise in Android erlauben."
-    }
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { test() }
-    Block {
-        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Trainingshinweise für die Uhr",modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold)
-            Switch(checked=enabled,onCheckedChange={ value ->
-                status=""
-                app.put("watchSettings",JSONObject().put("enabled",value))
-                if(!value) cues.clear()
-            })
-        }
-        if(enabled) {
-            Note("Lass Mi Fitness die Benachrichtigungen von My TrAIner weiterleiten. Hinweise können auch deinen Puls enthalten.")
-            OutlinedButton(onClick={
-                if(Build.VERSION.SDK_INT>=33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                    !=PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else test()
-            },shape=ControlShape,modifier=Modifier.fillMaxWidth()) { Text("Testbenachrichtigung senden") }
-            if(status.isNotBlank()) Note(status)
         }
     }
 }

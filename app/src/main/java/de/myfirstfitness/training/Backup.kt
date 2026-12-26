@@ -38,7 +38,7 @@ private fun validateRecord(key:String, raw:String) {
             LocalDate.parse(obj.getString("date"))
             require(obj.str("sport") in sports)
             if(obj.has("meters")) require(obj.getDouble("meters").isFinite())
-            if(!obj.optBoolean("pending")) require(obj.getLong("elapsed")>=0)
+            if(!obj.optBoolean("pending") && (!obj.manualSwim() || obj.has("elapsed"))) require(obj.getLong("elapsed")>=0)
             obj.steps().forEach { stepLabel(it) }
         }
         key.startsWith("check:") || key.startsWith("return:") -> LocalDate.parse(key.substringAfter(':'))
