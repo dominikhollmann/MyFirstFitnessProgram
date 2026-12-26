@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +46,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
 @Composable fun PageTitle(t:String) = Text(t,style=MaterialTheme.typography.headlineLarge)
 @Composable fun Head(t:String) = Text(t,style=MaterialTheme.typography.titleLarge)
 @Composable fun Note(t:String) = Text(t,style=MaterialTheme.typography.bodyMedium,color=LocalBrand.current.muted)
-@Composable fun Primary(t:String, enabled:Boolean=true, onClick:()->Unit) {
+@Composable fun Primary(t:String, enabled:Boolean=true, icon:ImageVector?=null, onClick:()->Unit) {
     val source=remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val accent=LocalBrand.current.accent
@@ -57,7 +58,22 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         }
     }
     Button(onClick,Modifier.fillMaxWidth().then(ring).heightIn(min=48.dp),
-        interactionSource=source,enabled=enabled,shape=ControlShape) { Text(t) }
+        interactionSource=source,enabled=enabled,shape=ControlShape) {
+        if(icon!=null) {
+            Icon(icon,null)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(t)
+    }
+}
+
+@Composable private fun HomeAction(icon:ImageVector,label:String,action:()->Unit) {
+    TextButton(onClick=action,modifier=Modifier.fillMaxWidth(),shape=ControlShape) {
+        Icon(icon,null)
+        Spacer(Modifier.width(12.dp))
+        Text(label,Modifier.weight(1f))
+        Icon(Icons.Rounded.ChevronRight,null)
+    }
 }
 
 @Composable internal fun SportRow(sport:String, title:String, sub:String, value:String="", mark:DayMark?=null, action:()->Unit) {
@@ -280,8 +296,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         if(list.isNotEmpty() || db.logs().any { it.str("date")==today.toString() }) Head("Tagesplan")
                         DayList(db,today,::details) { selected=it;page="Training" }
                         Block {
-                            TextButton(onClick={page="Morgenbericht"}) { Text("Morgenbericht und Packliste  ›") }
-                            TextButton(onClick={day=today.toString();selected="";page="Nachtragen"}) { Text("Einheit nachtragen  ›") }
+                            HomeAction(Icons.Rounded.WbTwilight,"Morgenbericht und Packliste") { page="Morgenbericht" }
+                            HomeAction(Icons.Rounded.Add,"Einheit nachtragen") { day=today.toString();selected="";page="Nachtragen" }
                         }
                     }
                     "Frei" -> {
@@ -325,7 +341,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Stats(db,skipped={detailOrigin="Statistik";details(it)}) {
                             detailOrigin="Statistik";selected=it;page="Training"
                         }
-                        Primary("Einheit nachtragen") {day=today.toString();selected="";page="Nachtragen"}
+                        Primary("Einheit nachtragen",icon=Icons.Rounded.Add) {day=today.toString();selected="";page="Nachtragen"}
                     }
                 }
             }
