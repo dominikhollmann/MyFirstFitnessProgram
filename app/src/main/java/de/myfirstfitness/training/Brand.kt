@@ -29,12 +29,15 @@ enum class Appearance(val title:String) { SYSTEM("System"), LIGHT("Hell"), DARK(
 internal data class Palette(
     val dark:Boolean, val background:Color, val surface:Color, val text:Color, val muted:Color,
     val accent:Color, val onAccent:Color, val line:Color, val swim:Color, val bike:Color, val run:Color,
+    val strength:Color, val bouldering:Color,
     val success:Color, val warning:Color, val error:Color
 ) {
     fun sport(name:String) = when(name) {
         "Schwimmen" -> swim
         "Radfahren" -> bike
         "Laufen" -> run
+        "Krafttraining" -> strength
+        "Bouldern" -> bouldering
         else -> accent
     }
     fun tint(color:Color) = lerp(surface,color,if(dark) .17f else .10f)
@@ -60,11 +63,13 @@ internal val lightPalette=Palette(false,
     Color(0xFFF2F6F9),Color.White,Color(0xFF091B30),Color(0xFF486178),
     Color(0xFF006E65),Color.White,Color(0xFFCFDCE5),
     Color(0xFF1265AC),Color(0xFF6A48B8),Color(0xFFB53B23),
+    Color(0xFF895A00),Color(0xFF477410),
     Color(0xFF197248),Color(0xFF8D5600),Color(0xFFB32342))
 internal val darkPalette=Palette(true,
     Color(0xFF091B30),Color(0xFF122D46),Color.White,Color(0xFFB6CDDF),
     Color(0xFF26E5CE),Color(0xFF091B30),Color(0xFF33516B),
     Color(0xFF71C7FF),Color(0xFFC0ABFF),Color(0xFFFF987C),
+    Color(0xFFFFCF57),Color(0xFFB4E96A),
     Color(0xFF73E3A7),Color(0xFFFFD078),Color(0xFFFF90A5))
 internal val LocalBrand = staticCompositionLocalOf { lightPalette }
 val CardShape=RoundedCornerShape(20.dp)
