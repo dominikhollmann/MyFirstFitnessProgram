@@ -103,30 +103,25 @@ class ReminderWorker(private val ctx:Context, params:WorkerParameters):Coroutine
     val picker=LocalBrand.current.picker
     val prefs=db["reminders"] ?: JSONObject()
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    var expanded by remember { mutableStateOf(false) }
+    PageTitle("Morgenbericht")
     Block {
-        TextButton(onClick={
-            expanded=!expanded
-            if(expanded && android.os.Build.VERSION.SDK_INT>=33) request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        }) { Text("Erinnerungen einstellen") }
-        if(expanded) {
-            Note("Morgenbericht je Wochentag. Android kann Benachrichtigungen bei Energiesparbetrieb verzögern.")
-            DayOfWeek.values().forEach { d ->
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(d.getDisplayName(java.time.format.TextStyle.FULL,Locale.GERMAN),Modifier.weight(1f))
-                    val time=prefs.str(d.name)
-                    fun pickTime() {
-                        val initial=LocalTime.parse(time.ifBlank { prefs.optString("last_"+d.name,"07:00") })
-                        android.app.TimePickerDialog(context,picker,{ _,h,m ->
-                            app.put("reminders",prefs.copyJson().put(d.name,LocalTime.of(h,m).toString()))
-                        },initial.hour,initial.minute,true).show()
-                    }
-                    if(time.isNotBlank()) TextButton(onClick={pickTime()}) { Text(time) }
-                    Switch(checked=time.isNotBlank(),onCheckedChange={ enabled ->
-                        if(enabled) pickTime()
-                        else app.put("reminders",prefs.copyJson().put("last_"+d.name,time).apply { remove(d.name) })
-                    })
+        Note("Morgenbericht je Wochentag. Android kann Benachrichtigungen bei Energiesparbetrieb verzögern.")
+        DayOfWeek.values().forEach { d ->
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(d.getDisplayName(java.time.format.TextStyle.FULL,Locale.GERMAN),Modifier.weight(1f))
+                val time=prefs.str(d.name)
+                fun pickTime() {
+                    val initial=LocalTime.parse(time.ifBlank { prefs.optString("last_"+d.name,"07:00") })
+                    android.app.TimePickerDialog(context,picker,{ _,h,m ->
+                        app.put("reminders",prefs.copyJson().put(d.name,LocalTime.of(h,m).toString()))
+                        if(android.os.Build.VERSION.SDK_INT>=33) request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    },initial.hour,initial.minute,true).show()
                 }
+                if(time.isNotBlank()) TextButton(onClick={pickTime()}) { Text(time) }
+                Switch(checked=time.isNotBlank(),onCheckedChange={ enabled ->
+                    if(enabled) pickTime()
+                    else app.put("reminders",prefs.copyJson().put("last_"+d.name,time).apply { remove(d.name) })
+                })
             }
         }
     }

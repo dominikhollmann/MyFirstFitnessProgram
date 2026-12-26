@@ -16,7 +16,7 @@ Unter **Coach** lassen sich Training und Wochenplanung im Chat besprechen. Der C
 ## Bluetooth-Pulssensor
 
 1. Brustgurt anlegen oder die Bluetooth-LE-Pulsübertragung am Sensor aktivieren. Das Gerät muss den Heart Rate Service (0x180D) mit Heart Rate Measurement (0x2A37) anbieten.
-2. Unter **Heute → Pulssensor** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
+2. Unter **Einstellungen → Pulssensor** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
 3. Bei neuen Einheiten wartet die App auf den eingerichteten Pulssensor und bei Outdoor-Training mit freigegebenem GPS auf eine aktuelle Position. Erst dann beginnen Trainingszeit, Abschnitt und Aufzeichnung. **Sofort starten** überspringt das Warten und lässt die Suche weiterlaufen. **Abbrechen** beendet die Vorbereitung ohne Eintrag. Nach Signalverlust läuft die Einheit weiter und die App versucht erneut, den Sensor zu erreichen. Nach zehn Sekunden ohne Messwert meldet die App den Ausfall und später den erneuten Empfang per Sprache. Bei manueller Pause werden keine Pulswerte gespeichert.
 
 Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 15 Sekunden durchgehend außerhalb des Bereichs folgt ein Sprachhinweis. Die Verzögerung lässt sich unter **Pulssensor** anpassen oder abschalten. Der Verlauf zeigt Durchschnitt, Maximum, Messdauer und bei Zielvorgaben die Zeit darunter, darin und darüber. Längere Messlücken werden nicht aufgefüllt. Der Coach erhält die Zusammenfassung, keine einzelnen Pulswerte oder Bluetooth-Adressen.
@@ -25,15 +25,17 @@ Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 
 
 Vor dem Training unter **Heute → Training ansehen** den Ablauf mit Bahnen und Pausen lesen. Beim Vereinstraining reicht der Termin. Am Becken bleibt das Handy in der Tasche. Nachher **Als erledigt markieren** wählen und mit oder ohne Zeit, Meter, Belastung, Knieangabe und Notiz speichern. Für ungeplantes Schwimmen **Einheit nachtragen** verwenden. Im Verlauf lassen sich Angaben nachholen.
 
-## Darstellung
+## Einstellungen
 
-Auf Heute, Kalender und Statistik öffnet **HELL** oder **DUNKEL** oben rechts die Auswahl. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
+Das Zahnrad oben rechts öffnet die Einstellungen. Unter **Morgenbericht** lassen sich die Uhrzeiten für jeden Wochentag festlegen. Den Bericht mit Packliste und Tagescheck öffnest du weiterhin unter **Heute**.
+
+Unter **Darstellung** wählst du den Farbmodus. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
 
 Der Kalender zeigt die Woche von Montag bis Sonntag. Die Gesamtdauer erscheint, wenn alle Abschnitte eine Zeitvorgabe haben. **Plan anpassen** öffnet den Coach.
 
 ## Datensicherung
 
-Unter **Heute → Datensicherung** den Datenstand als einzelne `.mtrain`-Datei über den Android-Dateidialog sichern. Sie enthält auch GPS- und Pulsmesswerte, persönliche Angaben und Coach-Nachrichten. Die Datei ist unverschlüsselt. Nur an einem privaten Ort aufbewahren. Sicherungen aus Version 0.2.34 lassen sich weiterhin einlesen. Neue Sicherungen mit Pulsdaten benötigen die neue App-Version. Alte JSON-Exporte enthalten keinen vollständigen Datenstand und können nicht wiederhergestellt werden.
+Unter **Einstellungen → Datensicherung** den Datenstand als einzelne `.mtrain`-Datei über den Android-Dateidialog sichern. Sie enthält auch GPS- und Pulsmesswerte, persönliche Angaben und Coach-Nachrichten. Die Datei ist unverschlüsselt. Nur an einem privaten Ort aufbewahren. Sicherungen aus Version 0.2.34 lassen sich weiterhin einlesen. Neue Sicherungen mit Pulsdaten benötigen die neue App-Version. Alte JSON-Exporte enthalten keinen vollständigen Datenstand und können nicht wiederhergestellt werden.
 
 Offene Trainings vorher abschließen oder verwerfen. Vor dem Ersetzen Datum und Trainingsanzahl prüfen. Die Wiederherstellung ersetzt alle lokalen Trainingsdaten einschließlich Plänen, Tageschecks und Einstellungen. Eine Prüfsumme erkennt beschädigte Dateien. Nur eigene Sicherungen verwenden. Die Gerätekopplung bleibt lokal und der Budgetstand liegt beim Coach-Dienst. Auf einem neuen Gerät den Coach erneut verbinden.
 

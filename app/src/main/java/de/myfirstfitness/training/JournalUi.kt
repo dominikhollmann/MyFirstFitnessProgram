@@ -225,7 +225,6 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     val sessions=db.plan().onDay(today)
     PageTitle("Morgenbericht")
     Note(today.format(fullDate))
-    ReminderOptions(app,db)
     Block {
         if(sessions.isEmpty()) Text("Heute ist kein Training geplant.")
         sessions.forEach {
