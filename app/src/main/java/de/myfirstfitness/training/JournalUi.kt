@@ -30,12 +30,18 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable fun Score(label:String,value:Int,update:(Int)->Unit) {
-    Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.heightIn(min=48.dp)) {
+    Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()) {
         Text(label,Modifier.weight(1f))
-        OutlinedButton(shape=ControlShape,onClick={update(0)},contentPadding=PaddingValues(horizontal=12.dp)) { Text("0 setzen") }
-        Text(if(value<0) "offen" else "$value / 10",Modifier.width(68.dp))
+        Text(if(value<0) "offen" else "$value / 10",color=LocalBrand.current.muted)
     }
-    Slider(value.coerceAtLeast(0).toFloat(),{update((it+.5f).toInt())},valueRange=0f..10f,steps=9)
+    // A tap on the initial thumb at zero may finish without a value change.
+    var selected by remember(value) { mutableIntStateOf(value) }
+    Slider(value.coerceAtLeast(0).toFloat(),{
+        selected=(it+.5f).toInt()
+        update(selected)
+    },valueRange=0f..10f,steps=9,onValueChangeFinished={
+        if(selected<0) update(0)
+    })
 }
 
 @Composable private fun FitScore(value:Int,select:(Int)->Unit) {
