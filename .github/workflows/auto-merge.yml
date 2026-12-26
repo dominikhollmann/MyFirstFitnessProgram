@@ -1,0 +1,86 @@
+name: Auto-merge
+on:
+  workflow_run:
+    workflows: [Android, Security]
+    types: [completed]
+  # Recheck drafts marked ready, later approvals and delayed CodeQL results.
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: merge-main
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # No checkout or execution of PR code in this privileged workflow.
+      - name: Geprüfte Änderungen übernehmen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: python
+        run: |
+          import json, os, subprocess
+
+          def gh(*args):
+              return subprocess.check_output(["gh", *args], text=True).strip()
+
+          repo = os.environ["GH_REPO"]
+          owner = repo.split("/")[0]
+          required = {
+              ("Android", "verify"), ("Security", "dependencies"),
+              ("Security", "codeql (java-kotlin, manual)"),
+              ("Security", "codeql (javascript-typescript, none)"),
+              ("Security", "codeql (actions, none)"), ("", "CodeQL")
+          }
+          fields = "number,author,isDraft,isCrossRepository,headRefOid,mergeStateStatus,latestReviews"
+          prs = json.loads(gh("pr", "list", "--base", "main", "--state", "open",
+                              "--limit", "100", "--json", fields))
+          merged = []
+          try:
+              for pr in reversed(prs):
+                  if pr["isDraft"] or pr["mergeStateStatus"] != "CLEAN":
+                      continue
+                  number = str(pr["number"])
+                  sha = pr["headRefOid"]
+                  trusted = not pr["isCrossRepository"] and pr["author"]["login"] in {
+                      owner, "app/dependabot", "dependabot[bot]"}
+                  if not trusted:
+                      reviews = json.loads(gh("api", f"repos/{repo}/pulls/{number}/reviews",
+                                              "--paginate", "--slurp"))
+                      decisions = [r for page in reviews for r in page if r["user"]["login"] == owner
+                                   and r["state"] in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}]
+                      if not decisions or decisions[-1]["state"] != "APPROVED" or decisions[-1]["commit_id"] != sha:
+                          continue
+                  if any(r["state"] == "CHANGES_REQUESTED" for r in pr["latestReviews"]):
+                      continue
+                  result = subprocess.run(["gh", "pr", "checks", number, "--json", "workflow,name,state"],
+                                          text=True, stdout=subprocess.PIPE)
+                  if result.returncode:
+                      continue
+                  checks = json.loads(result.stdout)
+                  passed = {(c["workflow"], c["name"]) for c in checks if c["state"] == "SUCCESS"}
+                  if not required <= passed or any(c["state"] not in {"SUCCESS", "SKIPPED"} for c in checks):
+                      continue
+                  current = json.loads(gh("pr", "view", number, "--json", "headRefOid,baseRefName,isDraft,mergeStateStatus"))
+                  if current != dict(headRefOid=sha, baseRefName="main", isDraft=False, mergeStateStatus="CLEAN"):
+                      continue
+                  gh("pr", "merge", number, "--squash", "--match-head-commit", sha)
+                  merged.append(number)
+                  print(f"PR #{number} übernommen")
+          finally:
+              # A push with GITHUB_TOKEN does not fire the usual Android push workflow.
+              if merged:
+                  gh("workflow", "run", "android.yml", "--ref", "main")
