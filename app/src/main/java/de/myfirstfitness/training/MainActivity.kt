@@ -12,6 +12,11 @@ class MainActivity : ComponentActivity() {
         launchScreen.value = intent.action
     }
 
+    override fun onStart() {
+        super.onStart()
+        queueDrive()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) launchScreen.value = intent.action

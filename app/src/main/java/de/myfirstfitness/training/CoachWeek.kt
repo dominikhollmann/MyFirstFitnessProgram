@@ -28,6 +28,7 @@ internal fun scheduleReview(ctx:Context,time:String,now:ZonedDateTime=ZonedDateT
 
 class CoachWeek(private val ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
     override suspend fun doWork():Result {
+        if(ctx.driveEnabled()) return Result.success()
         val app=ctx.training()
         val time=inputData.getString("time") ?: return Result.failure()
         val day=LocalDate.parse(inputData.getString("date"))

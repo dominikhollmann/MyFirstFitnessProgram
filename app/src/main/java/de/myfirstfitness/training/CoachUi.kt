@@ -155,7 +155,7 @@ import java.util.Locale
     }
 }
 
-@Composable private fun ProfileEditor(db:Data,app:TrainingApp) {
+@Composable internal fun ProfileEditor(db:Data,app:TrainingApp) {
     val ctx=LocalContext.current
     val values=remember { mutableStateMapOf<String,String>().apply {
         profileFields.forEach { put(it,db["profile"]?.str(it).orEmpty()) }

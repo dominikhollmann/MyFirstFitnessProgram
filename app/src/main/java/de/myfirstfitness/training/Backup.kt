@@ -45,6 +45,7 @@ private fun validateRecord(key:String, raw:String) {
         key.startsWith("skip:") -> require(key=="skip:"+obj.getString("id"))
         key.startsWith("coachMsg:") -> obj.getString("message")
         key.startsWith("exercise:") -> require(key=="exercise:"+obj.getString("exercise") && obj.str("name").isNotBlank() && obj.kind()!=null)
+        key=="driveReceipt" -> require(obj.getString("hash").length==64)
         key=="profile" || key=="coachNotice" -> Unit
         else -> error("Unbekannter Datensatz")
     }
@@ -192,6 +193,8 @@ internal suspend fun TrainingApp.backup(output:OutputStream,mode:Appearance) = c
 }
 
 internal suspend fun TrainingApp.restore(input:InputStream,preview:BackupInfo) = coach.whileIdle {
+    ensureIdle()
+    if(driveEnabled()) stopDrive()
     db.withTransaction {
         ensureIdle()
         journal.clearEntries()
