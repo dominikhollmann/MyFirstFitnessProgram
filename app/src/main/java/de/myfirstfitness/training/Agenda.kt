@@ -72,7 +72,7 @@ internal class AgendaIndex(db:Data) {
             }
             TextButton(onClick={jump(today)}) { Text("Heute") }
         }
-        LazyColumn(state=state,contentPadding=PaddingValues(top=8.dp,bottom=24.dp)) {
+        LazyColumn(state=state,contentPadding=PaddingValues(top=8.dp,bottom=88.dp)) {
             items(dates.size,key={dates[it].toString()}) { i ->
                 val date=dates[i]
                 val previous=dates.getOrNull(i-1)

@@ -9,6 +9,10 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 3. Über **Freies Training** eine Sportart wählen. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
 
+## ChatGPT-Projekt öffnen
+
+Auf Heute, Kalender und Statistik öffnet der Stern-Button dein ChatGPT-Projekt. Beim ersten Mal die Adresse der Projektübersicht aus der Browser-Adressleiste einfügen. Dafür ist keine Freigabe nötig. Android öffnet den Link je nach Geräteeinstellung in der App oder im Browser. Unter **Einstellungen → ChatGPT-Projekt** kannst du den Link ändern oder entfernen. Er bleibt auf dem Gerät und ist unabhängig vom Drive-Abgleich.
+
 ## Freie Übungen und strukturierte Vorschläge
 
 ChatGPT und die App verwenden ausschließlich **Version 2**. Übungsbeschreibungen stehen zentral in der Bibliothek. Für kombinierte Sportarten eine Einheit mit mehreren Blöcken erstellen. Nach jedem Block läuft die Wechselzeit, bis du die nächste Sportart bestätigst. Bei einem Triathlon erst nach dem Schwimmen den Wechsel starten und die Schwimmwerte am Ende ergänzen. Bei einem einzelnen Schwimmblock genügt „Als erledigt markieren“.

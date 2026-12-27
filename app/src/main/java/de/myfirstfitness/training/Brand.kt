@@ -130,6 +130,10 @@ private val type=Typography(
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Favorite,"Pulssensor","Bluetooth und Sprachhinweise") { open("Pulse") }
         HorizontalDivider(color=LocalBrand.current.line)
+        var editingProject by remember { mutableStateOf(false) }
+        SettingsRow(Icons.Rounded.AutoAwesome,"ChatGPT-Projekt","Projektlink für die Trainingsplanung") { editingProject=true }
+        if(editingProject) ProjectDialog(openAfterSave=false) { editingProject=false }
+        HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.CloudSync,"Google Drive","Verbindung, Abgleich und letzte Planänderung") { open("Google Drive") }
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Storage,"Datensicherung","Sichern, wiederherstellen und App-Version") { open("Backup") }
