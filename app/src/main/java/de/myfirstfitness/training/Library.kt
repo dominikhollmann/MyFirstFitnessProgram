@@ -11,6 +11,7 @@ import org.json.*
 
 @Composable internal fun Guide(x:JSONObject) {
     val text=x.str("description").ifEmpty { standardGuide(x.str("name")) }
+    GuideLink(x)
     if(text.isNotBlank()) Text(text)
     x.words("tips").forEach { Note("• $it") }
     x.words("equipment").takeIf { it.isNotEmpty() }?.let { Note("Ausrüstung · "+it.joinToString()) }
@@ -42,9 +43,9 @@ import org.json.*
             begin(JSONObject().put("sport","Krafttraining").put("title","Freie Übungen").put("steps",steps))
         } else Note("Pause von 0 bis 3600 Sekunden eingeben.")
     }
-    OutlinedTextField(search,{search=it},label={Text("Übung, Bereich oder Ausrüstung")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    val matches=db.library().filter { e ->
-        (e.str("name")+" "+e.str("area")+" "+e.words("equipment").joinToString()).contains(search.trim(),true)
+    OutlinedTextField(search,{search=it},label={Text("Übung, Bereich, Ausrüstung oder Quelle")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    val matches=remember(db) { db.library() }.filter { e ->
+        (e.str("name")+" "+e.str("area")+" "+linkHost(e.str("link")).orEmpty()+" "+e.words("equipment").joinToString()).contains(search.trim(),true)
     }
     if(matches.isEmpty()) Note("Keine passende Übung gefunden.")
     matches.forEach { e -> key(e.str("exercise")) {

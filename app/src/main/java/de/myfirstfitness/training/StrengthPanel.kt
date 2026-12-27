@@ -79,7 +79,7 @@ import kotlin.math.*
     }
 }
 
-private fun JSONObject.hasGuide()=str("description").isNotBlank() || standardGuide(str("name")).isNotBlank() || words("tips").isNotEmpty()
+private fun JSONObject.hasGuide()=has("link") || str("description").isNotBlank() || standardGuide(str("name")).isNotBlank() || words("tips").isNotEmpty()
 
 @Composable internal fun StrengthPanel(s:JSONObject,x:JSONObject,locked:Boolean,size:Dp) {
     val palette=LocalBrand.current

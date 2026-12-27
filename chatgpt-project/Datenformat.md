@@ -4,6 +4,8 @@ Lies zuerst die Trainingsdaten. Übernimm `basis` exakt und setze `version` auf 
 
 ## Übungsbibliothek
 
+Eine Einheit, eine Übungsdefinition oder eine einzelne Aufgabe kann optional `"link": "https://…"` enthalten. Verwende nur geprüfte, direkt passende HTTPS-Links zu Anleitungen oder Videos, ohne Zugangsdaten, Port oder Tracking. Nutze maximal 2048 ASCII-Zeichen und kodierte Sonderzeichen. Bei wiederverwendbaren Übungen den Link einmal in der Bibliothek pflegen. Ein Link am Abschnitt hat dort Vorrang. Bei vollständigen Änderungen vorhandene Links beibehalten, sofern sie weiterhin passen.
+
 Die Liste `uebungen` in den Trainingsdaten enthält Definitionen mit stabiler ID und den letzten Leistungen. Verwende vorhandene IDs. Im **Änderungspaket** ist `uebungen` ein Objekt mit optionalen Listen `neu`, `aendern` und `entfernen`.
 
 - Für eine neue Übung eine eindeutige ID mit Buchstaben A–Z, a–z, Ziffern, Bindestrich oder Unterstrich wählen. Immer `id`, `name`, `bereich`, `beschreibung` und `zieltyp` angeben. Optional sind Textlisten für `hinweise`, `ausruestung` und `alternativen`. Die Anleitung soll Ausgangsposition, Ablauf und wichtige Hinweise enthalten.

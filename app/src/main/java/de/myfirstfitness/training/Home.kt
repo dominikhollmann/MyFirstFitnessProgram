@@ -290,6 +290,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { raw ->
                         val s=db.resolveSession(raw)
                         PageTitle(s.title())
+                        GuideLink(s)
                         Note(s.dayLabel()+" · "+s.slot()+" · "+s.bars().joinToString(" → "))
                         db.timing(s).label.takeIf(String::isNotBlank)?.let { Note(it) }
                         if(s.hasSwim()) Note("Ohne Live-Aufzeichnung · "+s.targetLabel())
@@ -297,13 +298,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             Head("Schwimmen · ohne Aufzeichnung")
                             Note("Starte den Wechsel erst nach dem Schwimmen. Zeit und Strecke kannst du am Ende ergänzen.")
                             s.items("swimBlock").forEach { x ->
-                                Text(x.str("name")+" · "+stepLabel(x))
-                                if(x.intensityLabel().isNotEmpty()) Note(x.intensityLabel())
+                                PlanStep(x)
                             }
                         }
                         if(s.steps().isNotEmpty()) Block { s.steps().forEach { x ->
-                            Text(x.str("name")+" · "+stepLabel(x))
-                            if(x.intensityLabel().isNotEmpty()) Note(x.intensityLabel())
+                            PlanStep(x)
                         } }
                         if(s.hasSwim()) {
                             if(s.str("date")<=today.toString()) Primary("Als erledigt markieren") {

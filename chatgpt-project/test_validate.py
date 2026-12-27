@@ -29,6 +29,17 @@ class PlanTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             self.verify()
 
+    def test_links(self):
+        self.plan["neu"][0]["link"] = "https://example.org/training"
+        self.plan["uebungen"]["neu"][0]["link"] = "https://youtu.be/example"
+        self.step["link"] = "https://www.youtube.com/watch?v=example&t=12"
+        self.verify()
+        for bad in ["javascript:alert(1)", "https://user@example.org", "https://example.org/ bad",
+                    "https://example.org/%xx", "http://example.org", "https://example.org:443"]:
+            self.step["link"] = bad
+            with self.assertRaises(ValueError):
+                self.verify()
+
     def test_examples(self):
         self.verify()
         self.assertEqual(len(self.state["uebungen"]), 1)

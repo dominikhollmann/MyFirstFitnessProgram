@@ -51,7 +51,7 @@ class PlanBridgeTest {
             writeBackup(stream,entries,Appearance.DARK,0) { emptyList() }
             readBackup(stream.toByteArray().inputStream(),save={ restored[it.key]=JSONObject(it.data) })
         }
-        assertEquals(7,restored.library().size)
+        assertEquals(empty.library().size+1,restored.library().size)
         val old=newLog(restored.resolveSession(original),today).steps().last()
         val updated=JSONObject(example()).getJSONObject("uebungen").items("neu").single()
             .put("beschreibung","Andere Beschreibung")

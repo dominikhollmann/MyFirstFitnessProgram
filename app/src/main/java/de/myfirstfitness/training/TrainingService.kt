@@ -341,7 +341,7 @@ class TrainingService : Service(), LocationListener {
             "swap" -> if(x!=null) {
                 val e=JSONObject(i.getStringExtra("value")!!)
                 if(x.kind()==e.kind()) {
-                    for(k in listOf("name","exercise","description","tips","equipment","alternatives","area","cue")) {
+                    for(k in listOf("link","name","exercise","description","tips","equipment","alternatives","area","cue")) {
                         x.remove(k)
                         if(e.has(k) && k!="cue") x.put(k,e.get(k))
                     }

@@ -58,6 +58,8 @@ def validate(value, schema, state=None):
         elif kind == "string":
             check(type(v) is str and 0 < len(v.encode("utf-16-le")) // 2 <= rule.get("maxLength", 100)
                   and re.search(rule["pattern"], v), path)
+            if path.endswith(".link"):
+                check(re.fullmatch(rule["pattern"], v), path)
             if rule.get("format") == "date":
                 check(date.fromisoformat(v).isoformat() == v, path)
         elif kind == "integer":

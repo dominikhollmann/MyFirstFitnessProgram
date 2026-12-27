@@ -14,6 +14,7 @@ private fun JSONObject.prescription():JSONObject {
     if(optBoolean("rest") && has("seconds")) return JSONObject().put("pause",optInt("seconds"))
     val out=JSONObject()
     if(has("exercise")) out.put("uebung",str("exercise")) else out.put("aufgabe",str("name"))
+    if(has("link")) out.put("link",str("link"))
     if(has("cue")) out.put("ansage",str("cue"))
     val k=kind() ?: return out
     out.put("umfang",JSONObject().put("typ",unitKeys.entries.first { it.value==k }.key)
@@ -24,7 +25,7 @@ private fun JSONObject.prescription():JSONObject {
 }
 
 internal fun JSONObject.driveSession():JSONObject {
-    val out=safeFields("id route")
+    val out=safeFields("id route link")
     for((from,to) in mapOf("title" to "titel","date" to "datum","time" to "zeit","period" to "tageszeit",
         "until" to "bis","block" to "block","after" to "nach","direct" to "direkt","gapMinutes" to "pauseMinuten",
         "occasion" to "anlass","remind" to "erinnerung","drink" to "trinken","food" to "essen"))
