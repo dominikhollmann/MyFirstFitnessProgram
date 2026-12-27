@@ -202,7 +202,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             }
         }
     }) { inset ->
-        if(page=="Kalender" && active==null) {
+        if(active!=null && active.useEnduranceDisplay()) {
+            key(active.str("id")) {
+                EnduranceScreen(active,Modifier.padding(inset).fillMaxSize())
+            }
+        } else if(page=="Kalender" && active==null) {
             agendaPages.SaveableStateProvider("agenda") {
                 Agenda(db,today,Modifier.padding(inset).fillMaxSize(),
                     settings={settingsOrigin=page;page="Einstellungen"},

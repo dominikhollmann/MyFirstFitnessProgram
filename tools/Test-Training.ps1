@@ -62,11 +62,11 @@ switch ($Scenario) {
         }
         Select-TrainingControl 'Pause'
         Assert-TrainingControl 'Fortsetzen'
-        Select-TrainingControl 'Training beenden'
+        Select-TrainingControl 'Stopp'
         Select-TrainingControl 'Training verwerfen'
         Select-TrainingControl 'Abbrechen'
         Assert-TrainingControl 'Fortsetzen'
-        Select-TrainingControl 'Training beenden'
+        Select-TrainingControl 'Stopp'
         Select-TrainingControl 'Training verwerfen'
         Select-TrainingControl 'Verwerfen'
         Assert-TrainingControl $entry

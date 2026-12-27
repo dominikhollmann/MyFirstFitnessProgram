@@ -35,6 +35,14 @@ python -B -m unittest discover -s chatgpt-project
 
 Unter **Einstellungen → Google Drive → Google Drive verbinden** kann die App zwei private Dokumente mit dem ChatGPT-Projekt austauschen. Die Ausgabe enthält auch freie Notizen und den Knieverlauf. Geprüfte Änderungen aus dem Plandokument werden automatisch übernommen. Voraussetzung ist ein eingerichteter Android-OAuth-Client. [Google einrichten, Datenumfang und Praxistest](docs/GOOGLE-DRIVE.md).
 
+## Laufen und Radfahren
+
+Während der Aufzeichnung zeigt die App Intensität und Restzeit oder Reststrecke groß an. Ohne Abschnitt zählt die Gesamtzeit hoch. Die Markierung im Balken zeigt links zu wenig und rechts zu viel Intensität, auch bei einer Pace-Vorgabe. Das GPS-Tempo wird über mehrere Sekunden geglättet.
+
+Über **⋮** wechselst du den Abschnitt oder sperrst die Bedienelemente. Zum Entsperren die Leiste unten gedrückt halten. Die Android-Benachrichtigung bleibt bedienbar. **Display anlassen** merkt sich die App lokal und hält den Bildschirm nur in dieser Ansicht wach. **Stopp** öffnet die Abschlussfrage.
+
+Pro Abschnitt gilt höchstens ein Zielbereich. Nur die gewählte Größe steuert die Hinweise. Der zweite Messwert dient zur Orientierung.
+
 ## Bluetooth-Pulssensor
 
 1. Brustgurt anlegen oder die Bluetooth-LE-Pulsübertragung am Sensor aktivieren. Das Gerät muss den Heart Rate Service (0x180D) mit Heart Rate Measurement (0x2A37) anbieten.
