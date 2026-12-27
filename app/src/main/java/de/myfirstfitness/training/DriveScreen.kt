@@ -61,7 +61,6 @@ import kotlinx.coroutines.launch
             else Text(status)
             (state["last"] as? Long)?.let { Note("Letzter Abgleich · "+stamp(it)) }
             Primary("Jetzt abgleichen") { notice="";app.queueDrive() }
-            TextButton(onClick={open("https://chatgpt.com/")}) { Text("ChatGPT öffnen  ↗") }
             for((key,name) in listOf("output" to "Trainingsdaten","input" to "Trainingsplan")) {
                 state[key]?.let { id ->
                     TextButton(onClick={open("https://docs.google.com/document/d/$id/edit")}) { Text("$name in Drive  ↗") }

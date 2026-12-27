@@ -190,7 +190,10 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         if(log!=null) { selected="log:"+log.str("id");page="Training" }
         else { selected=s.str("id");page="Einheit" }
     }
-    Scaffold(bottomBar={
+    val showProject=page in navigation && active==null && pending==null && db["active"]==null
+    Scaffold(floatingActionButton={
+        if(showProject) ProjectButton()
+    },bottomBar={
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
                 NavigationBarItem(selected=page==name,onClick={detailOrigin="Heute";page=name;day=today.toString()},
@@ -209,7 +212,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             }
         } else key(if(active!=null)"live" else page) {
             val scroll=rememberScrollState()
-            Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
+            Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp).padding(bottom=if(showProject) 72.dp else 0.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(active!=null) {
                     Active(active,db)
