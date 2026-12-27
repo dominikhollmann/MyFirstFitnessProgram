@@ -130,6 +130,8 @@ private val type=Typography(
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Favorite,"Pulssensor","Bluetooth und Sprachhinweise") { open("Pulse") }
         HorizontalDivider(color=LocalBrand.current.line)
+        SettingsRow(Icons.Rounded.CloudSync,"Google Drive","Verbindung, Abgleich und letzte Planänderung") { open("Google Drive") }
+        HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Storage,"Datensicherung","Sichern, wiederherstellen und App-Version") { open("Backup") }
     }
     Block {

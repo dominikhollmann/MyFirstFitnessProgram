@@ -24,7 +24,7 @@ class BlocksTest {
         s.remove("status")
         val edited=db.parseChange(JSONObject().put("basis",out.str("basis")).put("version",2)
             .put("aendern",JSONArray().put(s)).toString(),today)
-        assertEquals("Unverändert",changeKind(db.plan().items("sessions")[0],edited.plan.items("sessions")[0]))
+        assertTrue(same(db.plan().items("sessions")[0],edited.plan.items("sessions")[0]))
     }
 
     @Test fun catalogEditsRespectHistoryAndReferences() {
@@ -35,7 +35,7 @@ class BlocksTest {
         val id=db.plan().items("sessions").first().str("id")
         val renamed=db.parseChange(edit.toString(),today)
         assertFalse(renamed.plan.toString().contains("Neuer Name"))
-        assertTrue(renamed.data().previewPlan(renamed.plan).toString().contains("Neuer Name"))
+        assertTrue(renamed.data().resolveSession(renamed.plan.items("sessions").first()).toString().contains("Neuer Name"))
         val history=db+("log:a" to JSONObject().put("planId",id))
         assertFalse(history.parseChange(edit.toString(),today).plan.toString().contains("Neuer Name"))
         edit.put("uebungen",JSONObject().put("entfernen",JSONArray().put(e.str("id"))))
@@ -122,4 +122,12 @@ class BlocksTest {
             assertThrows(Exception::class.java) { empty.parseChange(bad,today) }
         }
     }
+}
+
+private fun same(a:Any?, b:Any?):Boolean = when {
+    a is JSONObject && b is JSONObject -> a.length()==b.length() &&
+        a.keys().asSequence().all { b.has(it) && same(a.opt(it),b.opt(it)) }
+    a is org.json.JSONArray && b is org.json.JSONArray -> a.length()==b.length() &&
+        (0 until a.length()).all { same(a.opt(it),b.opt(it)) }
+    else -> a==b
 }

@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.time.*
 
-class CoachTest {
+class PlanDataTest {
     private val today=LocalDate.parse("2026-12-24")
     private fun session(id:String,offset:Long)=JSONObject().put("id",id).put("date",today.plusDays(offset).toString())
         .put("sport","Laufen").put("title","Locker").put("steps",JSONArray("""[{"name":"Joggen","seconds":600}]"""))
@@ -39,35 +39,24 @@ class CoachTest {
         db["log:1"]=a.copyJson().put("source",a).put("gpsPoints",12345).put("fit",5)
             .put("note","Gegenwind").put("effort",7).put("knees",2)
         db["profile"]=JSONObject().put("Ziele","Sprint").put("latitude",12345)
-        val payload=db.coachContext(today).toString()
+        val payload=db.trainingContext(today).toString()
         assertFalse(payload.contains("12345"))
-        listOf("Gegenwind","fit","effort","knees","Sprint","ungeklärt").forEach { assertTrue(payload.contains(it)) }
+        assertFalse(payload.contains("Sprint"))
+        listOf("Gegenwind","fit","effort","knees","ungeklärt").forEach { assertTrue(payload.contains(it)) }
     }
     @Test fun proposalsPreserveUntouchedTrainingAndRequireCurrentBase() {
         val db=data(a,b,c)
-        val p=db.coachProposal(answer(session("c",2)),today)!!
+        val p=db.applyPlanDelta(answer(session("c",2)),today)!!
         assertEquals(3,p.items("sessions").size)
         assertEquals("v1",p.str("basePlanId"))
         assertEquals("2026-12-25",db.plan().items("sessions").last().str("date"))
         assertThrows(IllegalArgumentException::class.java) {readPlan(p.toString(),JSONObject().put("proposalId","v2"))}
-        assertThrows(IllegalArgumentException::class.java) {db.coachProposal(answer(session("a",1)),today)}
+        assertThrows(IllegalArgumentException::class.java) {db.applyPlanDelta(answer(session("a",1)),today)}
         db["log:1"]=JSONObject().put("planId","c")
-        assertThrows(IllegalArgumentException::class.java) {db.coachProposal(answer(c),today)}
+        assertThrows(IllegalArgumentException::class.java) {db.applyPlanDelta(answer(c),today)}
     }
-    @Test fun invalidChangesAndUnsafeOriginsRejected() {
+    @Test fun invalidChangesRejected() {
         val db=data(c)
-        assertThrows(IllegalArgumentException::class.java) {db.coachProposal(answer(c.put("steps",JSONArray())),today)}
-        assertEquals("https://example.workers.dev",coachOrigin("https://example.workers.dev/"))
-        listOf("http://server","https://name@server","https://server/x","https://server?code=x").forEach {
-            assertThrows(IllegalArgumentException::class.java) { coachOrigin(it) }
-        }
-    }
-    @Test fun localSundayAfterTimeChange() {
-        val before=ZonedDateTime.parse("2026-03-28T19:00+01:00[Europe/Berlin]")
-        val next=nextReview(before,LocalTime.of(19,0))
-        assertEquals(DayOfWeek.SUNDAY,next.dayOfWeek)
-        assertEquals(19,next.hour)
-        assertEquals(23,Duration.between(before,next).toHours())
-        assertEquals(next.plusWeeks(1),nextReview(next,LocalTime.of(19,0)))
+        assertThrows(IllegalArgumentException::class.java) {db.applyPlanDelta(answer(c.put("steps",JSONArray())),today)}
     }
 }

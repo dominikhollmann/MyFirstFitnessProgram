@@ -41,7 +41,7 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
     require(p.getInt("schemaVersion") == 1) { "Unbekanntes Format" }
     val base = current.optString("proposalId", "initial")
     require(p.id("proposalId") != base) { "Dieser Trainingsplan ist bereits aktiv." }
-    require(p.id("basePlanId") == base) { "Dein Plan hat sich geändert. Bitte den Coach um einen neuen Vorschlag." }
+    require(p.id("basePlanId") == base) { "Dein Plan hat sich geändert. Bitte den Vorschlag aktualisieren." }
     val config = if (p.has("config")) p.getJSONObject("config") else JSONObject()
     val goal = if (config.has("goal")) config.opt("goal") else current.opt("goal")
     p.remove("goal")

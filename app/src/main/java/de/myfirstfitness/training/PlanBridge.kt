@@ -121,7 +121,7 @@ internal fun Data.parseChange(raw:String,today:LocalDate):PlanChange {
         goal.only("name datum")
         delta.put("goal",JSONObject().put("label",goal.label("name",50)).put("date",goal.label("datum")))
     }
-    val result=coachProposal(delta,today,true,changed.isNotEmpty()) ?: error("Keine Änderung enthalten.")
+    val result=applyPlanDelta(delta,today,changed.isNotEmpty()) ?: error("Keine Änderung enthalten.")
     if(changed.isNotEmpty()) validateReferences(result,changed,today)
     return PlanChange(result,changed.values.toList())
 }

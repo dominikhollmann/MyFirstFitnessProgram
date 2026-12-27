@@ -71,7 +71,7 @@ import java.util.Locale
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
 }
 
-@Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:(JSONObject?)->Unit) {
+@Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:()->Unit) {
     var fit by rememberSaveable {mutableIntStateOf(s.optInt("fit"))}
     var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",if(s.manualSwim()) -1 else 0))}
     var note by rememberSaveable {mutableStateOf(s.str("note"))}
@@ -154,7 +154,7 @@ import java.util.Locale
             .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
             .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan"))
         app.put("log:"+s.str("id"),saved)
-        close(saved.takeIf { fit!=s.optInt("fit") })
+        close()
     }
     TextButton(onClick={deleting=true},modifier=Modifier.fillMaxWidth()) {
         Text("Aufzeichnung löschen",color=MaterialTheme.colorScheme.error)
@@ -162,7 +162,7 @@ import java.util.Locale
     if(deleting) RemovalDialog(false,{deleting=false}) {
         deleting=false
         scope.launch {
-            runCatching { app.erase(s.getString("id")) }.onSuccess { close(null) }
+            runCatching { app.erase(s.getString("id")) }.onSuccess { close() }
                 .onFailure { error="Aufzeichnung konnte nicht gelöscht werden." }
         }
     }
@@ -171,7 +171,7 @@ import java.util.Locale
 internal val minuteInput = Regex("[0-9]*")
 internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
 
-@Composable fun Manual(db:Data,app:TrainingApp,day:String,id:String,close:(JSONObject?)->Unit) {
+@Composable fun Manual(db:Data,app:TrainingApp,day:String,id:String,close:()->Unit) {
     val context = LocalContext.current
     val picker=LocalBrand.current.picker
     val plan=db.plan().items("sessions").find { it.str("id")==id }
@@ -247,7 +247,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
                 .put("fit",fit.takeIf {it>0}).put("knees",knees.takeIf {it>=0}).put("manual",true)
                 .put("note",note)
             app.put("log:"+log.str("id"),log)
-            close(log)
+            close()
         }
     }
 }

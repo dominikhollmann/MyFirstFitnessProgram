@@ -32,7 +32,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val navigation = listOf("Heute","Kalender","Plan","Statistik")
+private val navigation = listOf("Heute","Kalender","Statistik")
 private val symbols = listOf(Icons.Rounded.DirectionsBike, Icons.Rounded.DirectionsRun,
     Icons.Rounded.Pool, Icons.Rounded.FitnessCenter, Icons.Rounded.SwapHoriz,
     Icons.Rounded.Landscape, Icons.Rounded.Hiking, Icons.Rounded.Sports)
@@ -110,8 +110,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val db by app.data.collectAsState()
     val live by TrainingService.live.collectAsState()
     val finished by TrainingService.finished.collectAsState()
-    var imported by remember { mutableStateOf(false) }
-    LaunchedEffect(imported) { if(imported) { delay(4000); imported=false } }
     var page by rememberSaveable { mutableStateOf("Heute") }
     var detailOrigin by rememberSaveable { mutableStateOf("Heute") }
     var settingsOrigin by rememberSaveable { mutableStateOf("Heute") }
@@ -124,7 +122,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val launch by screen.collectAsState()
     LaunchedEffect(launch) {
         if(launch!=null) detailOrigin="Heute"
-        if(launch=="coach") page=if(app.driveEnabled()) "Plan" else "Coach"
         if(launch=="morning") page="Morgenbericht"
         if(launch=="today") page="Heute"
         screen.value=null
@@ -173,35 +170,13 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             selected=it; page="Training"; TrainingService.finished.value=null
         } }
     }
-    var question by rememberSaveable { mutableStateOf("") }
-    var offer by rememberSaveable { mutableStateOf("") }
-    fun afterLog(log:JSONObject?) {
+    fun afterLog() {
         page=detailOrigin
         detailOrigin="Heute"
-        val fit=log?.optInt("fit") ?: 0
-        if(log!=null && (fit==1 || fit==5)) {
-            offer=log.title()+" am "+log.dayLabel()+" war "+fitLabels[fit-1].lowercase()+". Bitte passe meinen Plan an."
-        }
     }
-    fun coach(prompt:String) {
-        if(app.driveEnabled()) { page="Plan";return }
-        question=prompt
-        page="Coach"
-        if(app.coach.paired.value && !app.coach.busy.value) {
-            question=""
-            app.scope.launch { app.coach.send(prompt,"plan") }
-        }
-    }
-    if(offer.isNotBlank()) AlertDialog(onDismissRequest={offer=""},title={Text("Plan anpassen?")},
-        text={Text("Möchtest du die Belastung mit dem Coach besprechen?")},
-        confirmButton={TextButton(onClick={coach(offer);offer=""}) {Text("Mit Coach besprechen")}},
-        dismissButton={TextButton(onClick={offer=""}) {Text("Jetzt nicht")}})
-    val review=db["coachSettings"]?.str("time").orEmpty()
-    LaunchedEffect(review) { scheduleReview(ctx,review) }
     val active=live
     val backPage=when(page) {
-        "Coach" -> "Plan"
-        "Bibliothek" -> "Frei"
+        "Google Drive",
         "Erinnerungen","Pulse","Backup" -> "Einstellungen"
         "Einstellungen" -> settingsOrigin
         "Training","Einheit","Nachtragen" -> detailOrigin
@@ -219,7 +194,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
                 NavigationBarItem(selected=page==name,onClick={detailOrigin="Heute";page=name;day=today.toString()},
-                    icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.List,Icons.Rounded.BarChart)[index],null)},
+                    icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.BarChart)[index],null)},
                     label={Text(name)})
             }
         }
@@ -228,7 +203,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             agendaPages.SaveableStateProvider("agenda") {
                 Agenda(db,today,Modifier.padding(inset).fillMaxSize(),
                     settings={settingsOrigin=page;page="Einstellungen"},
-                    coach={page=if(app.driveEnabled()) "Plan" else "Coach"},
                     add={date -> detailOrigin="Kalender";selected="";day=date.toString();page="Nachtragen"},
                     planned={detailOrigin="Kalender";details(it)},
                     recorded={detailOrigin="Kalender";selected="log:"+it.str("id");page="Training"})
@@ -252,19 +226,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             }
                             db.plan().goalLabel(today)?.let { Text(it,Modifier.weight(1f,false),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold) }
                         }
-                        if(imported) Notice("Trainingsplan übernommen","Dein Tagesplan wurde aktualisiert.",MessageKind.Success)
-                        if(!app.driveEnabled()) db["coachNotice"]?.let { notice ->
-                            TextButton(onClick={page="Coach"}) { Text(notice.str("text")+" ›") }
-                        }
                         val streak=db.returnKey(today)
                         if(streak!=null && !db.containsKey(streak)) Block {
                             Head("Wiedereinstieg planen?")
                             Note("An zwei geplanten Tagen ist dein Training ausgefallen.")
-                            TextButton(onClick={
-                                app.put(streak,JSONObject())
-                                coach("Plane meinen Wiedereinstieg nach den ausgefallenen Trainingstagen.")
-                            }) { Text("Mit Coach planen") }
-                            TextButton(onClick={app.put(streak,JSONObject())}) { Text("Jetzt nicht") }
+                            TextButton(onClick={app.put(streak,JSONObject())}) { Text("Verstanden") }
                         } else if(db.unconfirmed(today).isNotEmpty()) {
                             TextButton(onClick={page="Morgenbericht"}) {Text("Offene Aufzeichnungen klären ›")}
                         }
@@ -303,7 +269,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         Block {
                             HomeAction(Icons.Rounded.WbTwilight,"Morgenbericht und Packliste") { page="Morgenbericht" }
                             HomeAction(Icons.Rounded.Add,"Einheit nachtragen") { day=today.toString();selected="";page="Nachtragen" }
+                            HomeAction(Icons.Rounded.FitnessCenter,"Übungsbibliothek") { page="Bibliothek" }
                         }
+                        WeekSummary(db,today)
                     }
                     "Frei" -> {
                         PageTitle("Freies Training")
@@ -311,7 +279,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         liveSports.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
                         }
-                        TextButton(onClick={page="Bibliothek"}) { Text("Übungsbibliothek  ›") }
                     }
                     "Bibliothek" -> LibraryScreen(db) { begin(it) }
                     "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { raw ->
@@ -341,8 +308,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
                         }
                     }
-                    "Plan" -> LocalPlan(app,db,{page="Coach"}) {imported=true;page="Heute"}
-                    "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Morgenbericht"}) {imported=true;page="Heute"}
+                    "Google Drive" -> DriveSection(app,db)
                     "Einstellungen" -> Settings(mode,selectMode) { page=it }
                     "Erinnerungen" -> ReminderOptions(app,db)
                     "Pulse" -> PulseScreen(app,db)
@@ -388,6 +354,18 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         val result=db.dayResult(s)
         SportRow(s.str("sport"),s.title(),result.label,mark=result.mark,bars=s.bars()) {
             log("log:"+s.str("id"))
+        }
+    }
+}
+
+@Composable internal fun WeekSummary(db:Data,today:LocalDate) {
+    val monday=today.with(DayOfWeek.MONDAY)
+    val week=db.plan().items("sessions").filter { it.str("date") in monday.toString()..monday.plusDays(6).toString() }
+    Block {
+        Head("Diese Woche")
+        Text("${week.count { db.forSession(it.str("id"))!=null }} von ${week.size} Einheiten erfasst")
+        week.sortedBy { it.str("date") }.groupBy { it.bars().joinToString(" → ") }.forEach { (name,list) ->
+            Note("$name · "+list.joinToString(" + ") { it.agendaDuration().ifBlank { "Termin" } })
         }
     }
 }

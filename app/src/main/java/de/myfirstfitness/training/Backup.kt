@@ -16,6 +16,10 @@ private const val MAX_RECORD=8_000_000
 private const val MAX_RECORDS=200_000
 private const val MAX_TOTAL=128_000_000L
 
+// Discard obsolete records on restore without invalidating the rest of an older backup.
+private fun retiredRecord(key:String) = key.startsWith("coachMsg:") ||
+    key in setOf("profile","coachBudget","coachDraft","coachWeekDraft","coachSettings","coachNotice")
+
 private fun validateRecord(key:String, raw:String) {
     val obj=JSONObject(raw)
     when {
@@ -23,15 +27,10 @@ private fun validateRecord(key:String, raw:String) {
         key=="pulseSettings" -> require(obj.getInt("delay") in alertDelays)
         key=="watchSettings" -> require(obj.get("enabled") is Boolean)
         key=="reminders" -> obj.keys().forEach { LocalTime.parse(obj.getString(it)) }
-        key=="coachSettings" -> if(obj.has("time")) LocalTime.parse(obj.getString("time"))
         key=="plan" || key.startsWith("version:") -> {
             readPlan(raw,JSONObject().put("proposalId",obj.getString("basePlanId")))
             obj.goalLabel(LocalDate.now())
             if(key!="plan") require(key=="version:"+obj.str("proposalId"))
-        }
-        key=="coachDraft" || key=="coachWeekDraft" -> {
-            obj.getJSONObject("answer")
-            readPlan(obj.getString("raw"),JSONObject().put("proposalId",obj.getString("base")))
         }
         key.startsWith("log:") -> {
             require(obj.str("id").isNotBlank() && key=="log:"+obj.str("id"))
@@ -43,10 +42,8 @@ private fun validateRecord(key:String, raw:String) {
         }
         key.startsWith("check:") || key.startsWith("return:") -> LocalDate.parse(key.substringAfter(':'))
         key.startsWith("skip:") -> require(key=="skip:"+obj.getString("id"))
-        key.startsWith("coachMsg:") -> obj.getString("message")
         key.startsWith("exercise:") -> require(key=="exercise:"+obj.getString("exercise") && obj.str("name").isNotBlank() && obj.kind()!=null)
         key=="driveReceipt" -> require(obj.getString("hash").length==64)
-        key=="profile" || key=="coachNotice" -> Unit
         else -> error("Unbekannter Datensatz")
     }
 }
@@ -58,7 +55,7 @@ internal suspend fun writeBackup(output:OutputStream,entries:List<Entry>,mode:Ap
                                  next:suspend ()->List<Point>) {
     val hash=MessageDigest.getInstance("SHA-256")
     val out=DataOutputStream(DigestOutputStream(output,hash))
-    val rows=entries.filterNot { it.key=="coachBudget" || it.key=="appearance" } +
+    val rows=entries.filterNot { retiredRecord(it.key) || it.key=="appearance" } +
         (entries.find { it.key=="appearance" } ?: Entry("appearance",JSONObject().put("mode",mode.name).toString()))
     require(rows.size<=MAX_RECORDS)
     out.writeUTF(MAGIC)
@@ -137,8 +134,10 @@ internal suspend fun readBackup(input:InputStream, save:suspend (Entry)->Unit={}
         total+=length+key.length
         require(length in 2..MAX_RECORD && total<=MAX_TOTAL)
         val raw=ByteArray(length).also { reader.readFully(it) }.decodeToString(throwOnInvalidSequence=true)
-        validateRecord(key,raw)
-        save(Entry(key,raw))
+        if(!retiredRecord(key)) {
+            validateRecord(key,raw)
+            save(Entry(key,raw))
+        }
     }
     require("appearance" in keys)
     val points=reader.readInt()
@@ -180,7 +179,7 @@ private suspend fun TrainingApp.ensureIdle() {
     check(TrainingService.live.value==null && journal.get("active")==null)
 }
 
-internal suspend fun TrainingApp.backup(output:OutputStream,mode:Appearance) = coach.whileIdle {
+internal suspend fun TrainingApp.backup(output:OutputStream,mode:Appearance) {
     db.withTransaction {
         ensureIdle()
         var after=0L
@@ -192,7 +191,7 @@ internal suspend fun TrainingApp.backup(output:OutputStream,mode:Appearance) = c
     }
 }
 
-internal suspend fun TrainingApp.restore(input:InputStream,preview:BackupInfo) = coach.whileIdle {
+internal suspend fun TrainingApp.restore(input:InputStream,preview:BackupInfo) {
     ensureIdle()
     if(driveEnabled()) stopDrive()
     db.withTransaction {

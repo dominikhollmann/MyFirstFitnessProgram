@@ -90,14 +90,7 @@ class FlexibleTest {
         assertTrue(strength.partial(log))
     }
 
-    @Test fun changesAndDuplicateMessages() {
-        assertEquals("Neu",changeKind(null,bike))
-        assertEquals("Entfernt",changeKind(bike,null))
-        assertEquals("Unverändert",changeKind(bike,bike.copyJson()))
-        assertEquals("Verschoben",changeKind(bike,bike.copyJson().put("time","08:00")))
-        val changed=bike.copyJson()
-        changed.steps().first().put("seconds",59)
-        assertEquals("Geändert",changeKind(bike,changed))
+    @Test fun duplicateMessage() {
         val active=read()
         val error=assertThrows(IllegalArgumentException::class.java) {readPlan(plan.toString(),active)}
         assertTrue(error.message.orEmpty().contains("bereits aktiv"))

@@ -39,7 +39,7 @@ internal class AgendaIndex(db:Data) {
 }
 
 @Composable internal fun Agenda(db:Data,today:LocalDate,modifier:Modifier,
-    settings:()->Unit,coach:()->Unit,add:(LocalDate)->Unit,planned:(JSONObject)->Unit,recorded:(JSONObject)->Unit) {
+    settings:()->Unit,add:(LocalDate)->Unit,planned:(JSONObject)->Unit,recorded:(JSONObject)->Unit) {
     val index=remember(db) { AgendaIndex(db) }
     var target by rememberSaveable { mutableStateOf(today.toString()) }
     val dates=remember(index,today,target) { index.dates(today,LocalDate.parse(target)) }
@@ -71,7 +71,6 @@ internal class AgendaIndex(db:Data) {
                 }
             }
             TextButton(onClick={jump(today)}) { Text("Heute") }
-            IconButton(onClick=coach) { Icon(Icons.Rounded.EditCalendar,"Plan anpassen") }
         }
         LazyColumn(state=state,contentPadding=PaddingValues(top=8.dp,bottom=24.dp)) {
             items(dates.size,key={dates[it].toString()}) { i ->

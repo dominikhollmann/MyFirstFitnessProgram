@@ -66,9 +66,7 @@ class HistoryTest {
             assertEquals(!free.isTraining(),free.optBoolean("ambiguous"))
         }
     }
-    @Test fun compactChangeAvoidsDuplicatingExercise() {
-        val a=JSONObject().put("name","Plank").put("seconds",30)
-        assertEquals("Plank · 30 Sek. → 20 Sek.",stepChange(a,a.copyJson().put("seconds",20)))
+    @Test fun unassignedStatus() {
         assertEquals("Ohne Plan",emptyMap<String,JSONObject>().status(JSONObject()))
     }
 }
