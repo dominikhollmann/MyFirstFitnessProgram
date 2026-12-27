@@ -34,6 +34,7 @@ import java.util.Locale
     val paused=s.optBoolean("paused")
     val done=s.optBoolean("complete")
     PageTitle(s.title())
+    s.optJSONObject("source")?.let { GuideLink(it) }
     if(s.optBoolean("preparing")) {
         Block {
             Head("Training vorbereiten")

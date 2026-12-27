@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 internal val kinds=mapOf("dauer" to "seconds","strecke" to "meters","wiederholungen" to "reps","manuell" to "manual")
 internal val unitKeys=mapOf("sekunden" to "seconds","minuten" to "seconds","meter" to "meters","wiederholungen" to "reps","manuell" to "manual")
-internal val metadata=mapOf("name" to "name","bereich" to "area","beschreibung" to "description","hinweise" to "tips","ausruestung" to "equipment","alternativen" to "alternatives")
+internal val metadata=mapOf("link" to "link","name" to "name","bereich" to "area","beschreibung" to "description","hinweise" to "tips","ausruestung" to "equipment","alternativen" to "alternatives")
 
 internal fun Data.updateCatalog(doc:JSONObject,catalog:MutableMap<String,JSONObject>,changed:MutableMap<String,JSONObject>) {
     doc.only("neu aendern entfernen")
@@ -16,6 +16,7 @@ internal fun Data.updateCatalog(doc:JSONObject,catalog:MutableMap<String,JSONObj
         require(if(op=="neu") id !in catalog && "exercise:$id" !in this else id in catalog)
         val out=JSONObject().put("exercise",id).put("targetKind",kinds.getValue(e.label("zieltyp")))
         for((key,field) in metadata) when(key) {
+            "link" -> e.copyLinkTo(out)
             "hinweise","ausruestung","alternativen" -> if(e.has(key)) {
                 val a=e.getJSONArray(key)
                 require(a.length()<=12)
@@ -43,11 +44,12 @@ private fun JSONObject.compileStep(catalog:Map<String,JSONObject>,sport:String):
         only("pause")
         return JSONObject().put("name","Pause").put("seconds",num("pause",1..86400)).put("rest",true)
     }
-    only("aufgabe uebung umfang intensitaet ansage "+unitKeys.keys.joinToString(" "))
+    only("link aufgabe uebung umfang intensitaet ansage "+unitKeys.keys.joinToString(" "))
     require(has("uebung") xor has("aufgabe"))
     val e=if(has("uebung")) catalog[label("uebung")] ?: error("Unbekannte Übung") else null
     val out=JSONObject()
     if(e!=null) out.put("exercise",e.str("exercise")) else out.put("name",label("aufgabe"))
+    copyLinkTo(out)
     if(has("ansage")) out.put("cue",label("ansage",180))
     val keys=unitKeys.keys.filter { has(it) }
     val u=if(has("umfang")) {
@@ -67,7 +69,7 @@ private fun JSONObject.compileStep(catalog:Map<String,JSONObject>,sport:String):
 
 private fun JSONObject.applyDefinition(e:JSONObject) {
     put("exercise",e.str("exercise"))
-    metadata.values.forEach { put(it,e.opt(it)) }
+    metadata.values.forEach { if(it!="link" || !has("link")) put(it,e.opt(it)) }
 }
 
 internal fun JSONObject.compileBlocks(session:JSONObject,catalog:Map<String,JSONObject>) {

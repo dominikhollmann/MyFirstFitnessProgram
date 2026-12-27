@@ -80,6 +80,8 @@ import org.json.JSONObject
                 if(!locked) Box {
                     IconButton(onClick={menu=true}) { Icon(Icons.Rounded.MoreVert,"Trainingsmenü") }
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                        m?.step?.let { GuideLink(it) }
+                        s.optJSONObject("source")?.let { GuideLink(it) }
                         if(m?.step!=null) DropdownMenuItem(text={Text(if(m.step.has("manual")) "Abschnitt bestätigen" else "Nächster Abschnitt")},
                             leadingIcon={Icon(Icons.Rounded.SkipNext,null)},onClick={cmd("next")})
                         if(strength!=null && !rest && db.library().any { it.kind()==strength.kind() && it.str("name")!=title })

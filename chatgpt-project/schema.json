@@ -241,6 +241,9 @@
           },
           "maxItems": 16,
           "minItems": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         }
       },
       "required": [
@@ -345,6 +348,9 @@
           },
           "maxItems": 16,
           "minItems": 1
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         }
       },
       "required": [
@@ -422,6 +428,9 @@
           },
           "maxItems": 12,
           "minItems": 0
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         }
       },
       "required": [
@@ -699,6 +708,9 @@
         },
         "manuell": {
           "const": true
+        },
+        "link": {
+          "$ref": "#/$defs/link"
         }
       },
       "required": [],
@@ -788,6 +800,12 @@
         "sport"
       ],
       "additionalProperties": false
+    },
+    "link": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "pattern": "^https://(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}(?:[/?](?:[a-zA-Z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*)?(?:#(?:[a-zA-Z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*)?$"
     }
   }
 }

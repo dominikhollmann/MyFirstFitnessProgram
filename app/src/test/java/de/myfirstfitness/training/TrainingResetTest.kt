@@ -19,7 +19,7 @@ class TrainingResetTest {
         assertTrue(summary.getJSONArray("activities").length()==0)
         assertTrue(summary.getJSONArray("sessions").length()==0)
         assertEquals(0,summary.getJSONObject("checks").length())
-        assertEquals(6,summary.getJSONArray("uebungen").length())
+        assertEquals(62,summary.getJSONArray("uebungen").length())
         assertFalse(summary.has("goal"))
         assertNotEquals("initial",summary.str("basis"))
         assertNotEquals(data.plan().revision(),JSONObject(clean.freshTraining().last().data).revision())

@@ -12,6 +12,7 @@ internal fun JSONObject.revision()=str("proposalId").ifBlank { "initial" }
 internal fun Data.library():List<JSONObject> {
     val defaults=exercises.mapIndexed { i,name ->
         JSONObject().put("exercise","standard-$i").put("name",name).put("area","Krafttraining")
+            .put("link",standardLinks["standard-$i"])
             .put("description",standardGuide(name)).put("targetKind",if(i==0)"seconds" else "reps")
             .put("equipment",JSONArray(when(name) {
                 "Klimmzüge" -> listOf("Klimmzugstange")
@@ -20,7 +21,11 @@ internal fun Data.library():List<JSONObject> {
                 else -> emptyList<String>()
             }))
     }
-    return (defaults+filterKeys { it.startsWith("exercise:") }.values).associateBy { it.str("exercise") }.values.filterNot { it.optBoolean("archived") }.sortedBy { it.str("name").lowercase() }
+    val custom=filterKeys { it.startsWith("exercise:") }.values
+    val names=custom.map { it.str("name").trim().lowercase() }.toSet()
+    val additions=additionalExercises().filterNot { it.str("name").lowercase() in names }
+    return (defaults+additions+custom).associateBy { it.str("exercise") }.values
+        .filterNot { it.optBoolean("archived") }.sortedBy { it.str("name").lowercase() }
 }
 internal fun JSONObject.words(key:String)=optJSONArray(key)?.let { a -> List(a.length()){a.getString(it)} }.orEmpty()
 internal fun JSONObject.kind()=listOf("seconds","meters","reps","manual").firstOrNull { has(it) } ?: str("targetKind").takeIf { it in kinds.values }
@@ -99,8 +104,9 @@ internal fun Data.parseChange(raw:String,today:LocalDate):PlanChange {
     for(e in edits) require(e.label("id") in old && !e.has("ref"))
     var totalLength=0L
     val sessions=(new+edits).map { s ->
-        s.only("id ref datum titel zeit bis tageszeit block anlass nach direkt pauseMinuten route erinnerung trinken essen bloecke")
+        s.only("link id ref datum titel zeit bis tageszeit block anlass nach direkt pauseMinuten route erinnerung trinken essen bloecke")
         val o=JSONObject().put("id",s.label("id")).put("date",s.label("datum")).put("title",s.label("titel"))
+        s.copyLinkTo(o)
         for((a,b) in mapOf("zeit" to "time","bis" to "until","tageszeit" to "period","block" to "block","anlass" to "occasion","route" to "route"))
             if(s.has(a)) o.put(b,s.label(a))
         for((a,b) in mapOf("pauseMinuten" to "gapMinutes","erinnerung" to "remind","trinken" to "drink","essen" to "food"))
