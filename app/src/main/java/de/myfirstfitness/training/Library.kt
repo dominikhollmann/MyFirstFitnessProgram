@@ -51,7 +51,7 @@ import org.json.*
         val id=e.str("exercise")
         Block {
             TextButton(onClick={selected=if(selected==id) "" else id}) { Text(e.str("name")+"  "+if(selected==id)"⌃" else "›") }
-            Note(e.str("area")+" · "+stepLabel(e))
+            Note(e.str("area")+" · "+when(e.kind()) { "seconds"->"Dauer"; "reps"->"Wiederholungen"; "meters"->"Strecke"; else->"Manuell" })
             if(selected==id) {
                 Guide(e)
                 val history=db.performances(e)
@@ -68,7 +68,7 @@ import org.json.*
                 if(kind=="manual" || (value.toIntOrNull() ?: 0) in 1..max) {
                     TextButton(onClick={
                         val x=e.copyJson()
-                        if(kind!="manual") x.put(kind,value.toInt())
+                        if(kind!="manual") x.put(kind,value.toInt()) else x.put("manual",true)
                         x.remove("cue")
                         queue=JSONArray(chosen+x).toString()
                         selected=""

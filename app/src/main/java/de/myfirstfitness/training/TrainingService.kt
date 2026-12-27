@@ -38,6 +38,12 @@ class TrainingService : Service(), LocationListener {
     private var ready = false
     private var speechId = 0
     private var current: JSONObject? = null
+    private var speeds=SpeedGuide()
+    private var speedTime=0L
+    private fun resetSpeed(s:JSONObject) {
+        speeds=SpeedGuide()
+        s.remove("liveSpeed")
+    }
     private var previous: Location? = null
     private var anchor = 0L
     private var closing = false
@@ -121,7 +127,11 @@ class TrainingService : Service(), LocationListener {
     private fun announce(s: JSONObject) {
         val x = s.currentStep()
         if(x==null) { say(s.title()); return }
-        val target=if(x.has("low")) ". Zielpuls ${x.getInt("low")} bis ${x.getInt("high")}" else ""
+        if(x.optBoolean("transition")) {
+            say(x.str("name")+". Bestätige am Handy, sobald du bereit bist.")
+            return
+        }
+        val target=x.spokenIntensity().let { if(it.isEmpty()) "" else ". $it" }
         say((x.str("cue").takeIf { it.isNotBlank() && !x.has("resumeReps") } ?: (x.str("name") + ". " + when {
             x.has("seconds") -> (x.getLong("seconds")-s.phaseTime()).coerceAtLeast(0).toString()+" Sekunden"
             x.has("meters") -> (x.getLong("meters")-s.optDouble("meters",0.0)+s.optDouble("startMeters",0.0)).toLong().coerceAtLeast(0).toString()+" Meter"
@@ -153,6 +163,7 @@ class TrainingService : Service(), LocationListener {
     @SuppressLint("MissingPermission")
     private fun begin(s: JSONObject) {
         current = s
+        resetSpeed(s)
         s.remove("pulseBpm")
         s.remove("pulseState")
         s.remove("gps")
@@ -161,7 +172,7 @@ class TrainingService : Service(), LocationListener {
         anchor = SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
         val gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED &&
             location.isProviderEnabled(LocationManager.GPS_PROVIDER) &&
-            (s.str("sport") in listOf("Radfahren","Laufen","Wandern") || s.steps().any { it.has("meters") || it.str("sport") in listOf("Radfahren","Laufen") })
+            (s.str("sport") in listOf("Radfahren","Laufen","Wandern") || s.steps().any { it.has("meters") || it.str("sport") in listOf("Radfahren","Laufen","Wandern") })
         val type = if(gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else if(Build.VERSION.SDK_INT>=34)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         val connectedType=if(usePulse) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
@@ -201,6 +212,7 @@ class TrainingService : Service(), LocationListener {
         val sec = (SystemClock.elapsedRealtime()-anchor)/1000
         if(sec <= s.optLong("elapsed")) return
         signal.check(SystemClock.elapsedRealtime())?.let(::say)
+        if(s.has("liveSpeed") && SystemClock.elapsedRealtime()-speedTime>5000) resetSpeed(s)
         s.put("elapsed",sec)
         val x = s.currentStep()
         val meters = s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0)
@@ -220,7 +232,7 @@ class TrainingService : Service(), LocationListener {
                 s.put(key,sec/interval)
             }
         }
-        if(!s.optBoolean("turned") && source.str("route")=="Hin und zurück" &&
+        if(s.currentStep()?.optBoolean("transition")!=true && !s.optBoolean("turned") && source.str("route")=="Hin und zurück" &&
             turnDue(s.optDouble("meters",0.0),sec,s.steps(),s.optInt("index"),s.phaseTime(),meters)) {
             s.put("turned",true)
             say("Jetzt umdrehen")
@@ -242,7 +254,9 @@ class TrainingService : Service(), LocationListener {
     private fun advance(s: JSONObject) {
         if(s.currentStep()==null) return
         alerts.reset()
+        resetSpeed(s)
         s.finishPhase()
+        if(s.currentStep()?.optBoolean("transition")==true) previous=null
         if(s.currentStep()==null) {
             s.put("paused",true).put("complete",true)
             say("Alle Abschnitte abgeschlossen")
@@ -278,6 +292,7 @@ class TrainingService : Service(), LocationListener {
                 alerts.reset()
                 signal.reset()
                 previous=null
+                resetSpeed(s)
                 voice?.stop()
                 release()
             }
@@ -289,6 +304,8 @@ class TrainingService : Service(), LocationListener {
             }
             "next" -> advance(s)
             "previous" -> if(s.previousPhase()) {
+                previous=null
+                resetSpeed(s)
                 alerts.reset()
                 voice?.stop()
                 release()
@@ -329,7 +346,7 @@ class TrainingService : Service(), LocationListener {
                     if(discard) training().erase(s.str("id"),active=true)
                     else {
                         val summary=withContext(Dispatchers.Default) {
-                            pulseSummary(training().journal.pulses(s.str("id")),endMs)
+                            s.recordPulseResults(training().journal.pulses(s.str("id")),endMs)
                         }
                         s.put("heartRate",summary)
                         training().db.withTransaction {
@@ -366,11 +383,30 @@ class TrainingService : Service(), LocationListener {
             if(preparing) return
         }
         if(p.elapsedRealtimeNanos/1_000_000 < anchor) return
+        val step=s.currentStep()
+        if(step!=null && step.has("blockIndex") && !step.has("meters") &&
+            step.str("sport") !in listOf("Radfahren","Laufen","Wandern")) {
+            previous=null
+            return
+        }
         val point=Point(s.str("id"),p.time,p.latitude,p.longitude,p.altitude.takeIf {p.hasAltitude()},p.accuracy,p.speed.takeIf {p.hasSpeed()})
         val before=lastPoint
         lastPoint=training().scope.launch { before?.join(); training().journal.track(point) }
         if(!valid) return
         val old=previous
+        if(step?.has("minMps")==true) {
+            val ms=p.elapsedRealtimeNanos/1000000
+            val speed=point.speed?.toDouble() ?: old?.let {
+                val dt=(p.elapsedRealtimeNanos-it.elapsedRealtimeNanos)/1e9
+                if(dt in 1.0..5.0) p.distanceTo(it)/dt else null
+            }
+            if(speed!=null && speed in 0.0..100.0) {
+                val (average,message)=speeds.accept(step,ms,speed)
+                speedTime=ms
+                s.put("liveSpeed",average)
+                message?.let(::say)
+            }
+        }
         if(old==null) previous=p else {
             val dist=p.distanceTo(old)
             val delta=(p.elapsedRealtimeNanos-old.elapsedRealtimeNanos)/1e9

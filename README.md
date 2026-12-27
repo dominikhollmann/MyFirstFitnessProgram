@@ -15,6 +15,10 @@ Unter **Plan → Coach öffnen** lassen sich Training und Wochenplanung im Chat 
 
 ## Freie Übungen und strukturierte Vorschläge
 
+ChatGPT und die manuelle Vorschau verwenden ausschließlich **Version 2**. Übungsbeschreibungen stehen zentral in der Bibliothek. Für kombinierte Sportarten eine Einheit mit mehreren Blöcken erstellen. Nach jedem Block läuft die Wechselzeit, bis du die nächste Sportart bestätigst. Bei einem Triathlon erst nach dem Schwimmen den Wechsel starten und die Schwimmwerte am Ende ergänzen. Bei einem einzelnen Schwimmblock genügt „Als erledigt markieren“.
+
+Je Abschnitt kann ein Pulsbereich, Geschwindigkeitsbereich, Pace-Bereich oder eine subjektive Intensität vorgegeben werden. Für Live-Tempo ist GPS nötig. Im Wasser sind die Vorgaben nur zum Nachlesen bestimmt.
+
 Unter **Freies Training → Übungsbibliothek** nach Name, Bereich oder Ausrüstung suchen. Die Übung öffnen, Ziel anpassen und hinzufügen. Für mehrere Übungen kann die Pause eingestellt werden. Ein Tipp auf eine ausgewählte Übung mit × entfernt sie. Die Bibliothek zeigt die letzten tatsächlichen Leistungen. Der direkte Start einer Sportart bleibt möglich.
 
 **Plan → ChatGPT-Vorschlag prüfen** zeigt den aktuellen Planstand und auf Wunsch die IDs. Für einen Vorschlag die [Projektanweisungen](chatgpt-project/Projektanweisungen.md) und die [Formatbeschreibung](chatgpt-project/Datenformat.md) verwenden. Die [Beispiele](chatgpt-project/beispiele.json) sind synthetisch. Vor einem Test Datum und basis anpassen. Nur das JSON einfügen, die Vorschau prüfen und bestätigen. Eine Datensicherung ist kein Planvorschlag.

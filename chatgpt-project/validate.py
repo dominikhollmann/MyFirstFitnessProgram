@@ -24,12 +24,22 @@ def validate(value, schema):
     def visit(v, rule, path):
         if "$ref" in rule:
             rule = schema["$defs"][rule["$ref"].split("/")[-1]]
+        for part in rule.get("allOf", []):
+            visit(v, part, path)
         if "oneOf" in rule:
-            if "type" not in rule:
-                check(type(v) is dict, path)
-                return visit(v, rule["oneOf"][int("runden" in v)], path)
-            check(type(v) is dict and sum(k["required"][0] in v for k in rule["oneOf"]) == 1,
-                  path + ": genau ein Ziel nötig")
+            matched = 0
+            for option in rule["oneOf"]:
+                try:
+                    visit(v, option, path)
+                    matched += 1
+                except ValueError:
+                    pass
+            check(matched == 1, path + " hat keine eindeutige gültige Variante")
+        if "required" in rule:
+            check(type(v) is dict and set(rule["required"]) <= v.keys(), path)
+        if rule.get("type") == "number":
+            check(type(v) in (float, int) and rule["minimum"] <= v <= rule["maximum"]
+                  and round(v, 3) == v, path)
         if "const" in rule:
             check(type(v) is type(rule["const"]) and v == rule["const"], path)
         if "enum" in rule:
@@ -55,24 +65,42 @@ def validate(value, schema):
             check(type(v) is bool, path)
 
     visit(value, schema, "$")
-    check(any(value.get(k) for k in ("neu", "aendern", "entfernen", "ziel")), "Keine Änderung")
-    ids = value.get("entfernen", []) + [x["id"] for x in value.get("aendern", [])]
-    check(len(set(ids)) == len(ids), "Doppelte ID")
+    catalog = value.get("uebungen", {})
+    check(any(value.get(k) for k in ("neu", "aendern", "entfernen", "ziel"))
+          or any(catalog.values()), "Keine Änderung")
+    for scope in (value, catalog):
+        ids = scope.get("entfernen", []) + [x["id"] for x in scope.get("aendern", [])]
+        if scope is catalog:
+            ids.extend(x["id"] for x in catalog.get("neu", []))
+        check(len(set(ids)) == len(ids), "Doppelte ID")
+    definitions = {x["id"]: x["zieltyp"] for op in ("neu", "aendern") for x in catalog.get(op, [])}
     for session in value.get("neu", []) + value.get("aendern", []):
-        steps = session.get("abschnitte", [])
-        check(steps or session["sport"] == "Schwimmen", "Abschnitte fehlen")
         check(not ("zeit" in session and "tageszeit" in session), "Doppelte Zeitangabe")
-        check(sum(b.get("runden", 1) * len(b.get("abschnitte", [b])) for b in steps) <= 300,
-              "Über 300 Abschnitte")
-        for block in steps:
-            for step in block.get("abschnitte", [block]):
-                if "puls" in step:
-                    low, high = step["puls"]
-                    check(low <= high and session["sport"] != "Schwimmen", "Pulsbereich")
-                if "pause" in step:
-                    check("sekunden" in step or "minuten" in step, "Pause braucht Dauer")
-                check((step.get("sport", session["sport"]) == "Schwimmen")
-                      == (session["sport"] == "Schwimmen"), "Schwimmen separat planen")
+        count = len(session["bloecke"]) - 1
+        for index, block in enumerate(session["bloecke"]):
+            sport = block["sport"]
+            check(sport != "Schwimmen" or index == 0, "Schwimmen zuerst")
+            check(block.get("abschnitte") or sport == "Schwimmen", "Abschnitte fehlen")
+            for group in block.get("abschnitte", []):
+                steps = group.get("abschnitte", [group])
+                count += group.get("runden", 1) * len(steps)
+                for step in steps:
+                    if "pause" in step:
+                        continue
+                    key = step.get("uebung")
+                    check(key not in catalog.get("entfernen", []), "Entfernte Übung")
+                    kinds = {"minuten": "dauer", "sekunden": "dauer", "meter": "strecke",
+                             "wiederholungen": "wiederholungen", "manuell": "manuell"}
+                    unit = step["umfang"]["typ"] if "umfang" in step else next(k for k in kinds if k in step)
+                    check(key not in definitions or definitions[key] == kinds[unit], "Falscher Zieltyp")
+                    i = step.get("intensitaet", {})
+                    if "von" in i:
+                        check(i["von"] <= i["bis"] and i["von"] != "00:00", "Ungültiger Bereich")
+                        if i["typ"] != "puls":
+                            check(sport in ("Laufen", "Radfahren", "Wandern", "Schwimmen"), "Sportart")
+                        if i["typ"].startswith("pace"):
+                            check((sport == "Schwimmen") == (i["typ"] == "pace_100m"), "Pace-Einheit")
+        check(count <= 300, "Über 300 Abschnitte")
 
 
 if __name__ == "__main__":

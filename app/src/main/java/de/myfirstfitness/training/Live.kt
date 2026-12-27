@@ -61,19 +61,24 @@ import java.util.Locale
             },color=accent)
             if(x!=null) Head(x.str("name"))
             val value=when {
+                x?.optBoolean("transition")==true -> clock(s.phaseTime())
                 x?.has("reps")==true -> x.optInt("resumeReps",x.optInt("reps")).toString()+" ×"
                 x?.has("seconds")==true -> clock((x.optLong("seconds")-s.phaseTime()).coerceAtLeast(0))
                 x?.has("meters")==true -> (x.optLong("meters")-s.optDouble("meters")+s.optDouble("startMeters",0.0)).toInt().coerceAtLeast(0).toString()+" m"
                 else -> clock(s.optLong("elapsed"))
             }
             Text(value,style=MaterialTheme.typography.displaySmall)
+            if(x!=null && !x.has("low") && x.intensityLabel().isNotEmpty()) {
+                Text("Ziel · "+x.intensityLabel())
+                if(s.has("liveSpeed")) Note("Aktuell · "+x.speedLabel(s.getDouble("liveSpeed")))
+            }
             LivePulse(s,x)
             Text("Gesamt  "+clock(s.optLong("elapsed"))+if(s.optBoolean("gps")) "   ·   "+s.distance()
                 else if(s.optBoolean("gpsEnabled")) " · Suche GPS" else " · Ohne GPS")
             s.steps().getOrNull(s.optInt("index")+1)?.let {Text("Danach: "+it.str("name"),color=accent)}
         }
     }
-    val next=if(x?.has("manual")==true)"Abschnitt bestätigen" else if(x?.has("reps")==true)"Satz bestätigen" else "Nächster Abschnitt"
+    val next=if(x?.optBoolean("transition")==true) s.steps()[s.optInt("index")+1].str("sport")+" starten" else if(x?.has("manual")==true)"Abschnitt bestätigen" else if(x?.has("reps")==true)"Satz bestätigen" else "Nächster Abschnitt"
     when {
         done -> Primary("Training beenden") {confirm=true}
         paused && x!=null -> OutlinedButton(shape=ControlShape,onClick={cmd("next")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text(next)}

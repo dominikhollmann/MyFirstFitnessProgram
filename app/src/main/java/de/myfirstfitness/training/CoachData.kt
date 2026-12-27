@@ -52,7 +52,7 @@ internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null,forDrive:B
     val done=history.map { it.str("planId") }.toSet()
     val sessions=plan().items("sessions").filter { it.str("date") in start..end || (forDrive && it.str("date")>end) }.map {
         val id=it.str("id")
-        (if(forDrive) it.driveSession() else it.publicSession()).put("status",when {
+        (if(forDrive) it.driveSession() else resolveSession(it).publicSession()).put("status",when {
             id in done -> "erfasst"
             containsKey("skip:$id") -> "ausgefallen"
             it.str("date")<today.toString() -> "ungeklärt"
@@ -62,11 +62,13 @@ internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null,forDrive:B
     val recent=history.filter { it.str("date")>=start }.take(if(forDrive) Int.MAX_VALUE else 60).map { log ->
         log.fields("date sport title planId elapsed meters fit effort knees nextKnee note pending")
             .put("heartRate",log.optJSONObject("heartRate")?.fields("avgBpm maxBpm measuredSeconds belowSeconds inTargetSeconds aboveSeconds"))
+            .put("bloecke",if(forDrive) JSONArray(log.results().map { it.publicMetrics() }) else null)
             .put("status",status(log)).put("steps",JSONArray(log.steps().take(if(forDrive) 300 else 30).map {
-                it.fields("name actual actualMeters actualReps low high"+if(forDrive) " exercise" else "")
+                it.fields("name actual actualMeters actualReps low high"+if(forDrive) " exercise sport blockIndex" else "")
+                    .put("heartRate",if(forDrive) it.publicMetrics().optJSONObject("heartRate") else null)
             }))
     }
-    val older=history.filter { it.str("date")<start }.groupBy { it.str("sport") }.map { (sport,logs)->
+    val older=history.filter { it.str("date")<start }.flatMap { it.statsParts() }.groupBy { it.str("sport") }.map { (sport,logs)->
         JSONObject().put("sport",sport).put("count",logs.size).put("seconds",logs.filter { it.has("elapsed") }.takeIf { it.isNotEmpty() }?.sumOf { it.getLong("elapsed") })
             .put("meters",logs.filter { it.has("meters") }.takeIf { it.isNotEmpty() }?.sumOf { it.optLong("meters") })
     }
@@ -84,12 +86,12 @@ internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null,forDrive:B
 }
 
 // The model only supplies deltas. Preserve history, untouched sessions and version ownership locally.
-internal fun Data.coachProposal(answer:JSONObject,today:LocalDate,structured:Boolean=false):JSONObject? {
+internal fun Data.coachProposal(answer:JSONObject,today:LocalDate,structured:Boolean=false,catalogChange:Boolean=false):JSONObject? {
     val current=plan()
     val updates=answer.getJSONArray("upsert").rows()
     val deleted=answer.getJSONArray("remove")
     val goal=answer.optJSONObject("goal")
-    if(updates.isEmpty() && deleted.length()==0 && goal==null) return null
+    if(updates.isEmpty() && deleted.length()==0 && goal==null && !catalogChange) return null
     val entries=current.items("sessions").associateBy { it.str("id") }.toMutableMap()
     val seen=mutableSetOf<String>()
     val locked=logs().map { it.str("planId") }.toSet()+get("active")?.str("planId")
@@ -111,7 +113,7 @@ internal fun Data.coachProposal(answer:JSONObject,today:LocalDate,structured:Boo
             require(s.swim() && s.steps().all { !it.has("sport") || it.swim() }) {
                 "Bitte Schwimmen und andere Sportarten als separate Einheiten planen."
             }
-            s.steps().forEach { it.remove("low"); it.remove("high") }
+            if(!structured) s.steps().forEach { it.remove("low"); it.remove("high") }
         }
         entries[id]=s
     }

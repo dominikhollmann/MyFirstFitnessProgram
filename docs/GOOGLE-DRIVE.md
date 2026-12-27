@@ -20,7 +20,7 @@ Unter **Plan → Google Drive verbinden** das gewünschte Konto bestätigen. Ers
 
 Beim Öffnen der App, bei Rückkehr in den Vordergrund, nach Änderungen und mit **Jetzt abgleichen** wird ein Abgleich angefordert. Android kann ihn bei Energiesparbetrieb verzögern. Ohne Netz wartet die App auf Verbindung. Im Training bleibt die aktive Einheit unverändert. Ungültige Vorschläge bleiben im Dokument, der Grund erscheint im Planbereich und beim erfolgreichen Schreiben der Trainingsdaten in status.
 
-Unter **Plan** lässt sich die letzte automatisch angewandte Änderung zurücknehmen, solange keine inzwischen geschützte Einheit betroffen ist. Bestehende Aufzeichnungen und die Bibliothek bleiben erhalten. Bei **Abgleich ausschalten** bleiben die Dateien in Drive und die Verbindung zu ChatGPT bestehen. Die App verwendet wieder den bisherigen Coach, dessen Wochenrückblick bei eingerichteter Zeit API-Kosten verursachen kann. Nach einer lokalen Wiederherstellung ist der Abgleich aus. Sicherungen separat über den Android-Dateidialog verwalten.
+Unter **Plan** lässt sich die letzte automatisch angewandte Änderung zurücknehmen, solange keine inzwischen geschützte Einheit betroffen ist. Die App setzt auch die Änderungen an der Übungsbibliothek zurück. Bestehende Aufzeichnungen bleiben erhalten. Bei **Abgleich ausschalten** bleiben die Dateien in Drive und die Verbindung zu ChatGPT bestehen. Die App verwendet wieder den bisherigen Coach, dessen Wochenrückblick bei eingerichteter Zeit API-Kosten verursachen kann. Nach einer lokalen Wiederherstellung ist der Abgleich aus. Sicherungen separat über den Android-Dateidialog verwalten.
 
 ## Praxistest ohne Abo
 

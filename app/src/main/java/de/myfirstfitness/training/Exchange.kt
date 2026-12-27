@@ -42,7 +42,7 @@ private fun JSONObject.details(plan:JSONObject):List<String> = listOf(
 
 private fun JSONObject.describeStep() = listOf(str("name"),str("sport"),compactGoal(this),
     if(has("low")) "${str("low")}–${str("high")} bpm" else "",
-    if(has("speedMps")) str("speedMps")+" m/s" else ""
+    if(has("intensity")) intensityLabel() else if(has("speedMps")) str("speedMps")+" m/s" else ""
 ).filter(String::isNotBlank).joinToString(" · ")
 
 @Composable internal fun Changes(old:JSONObject, new:JSONObject) {
@@ -88,8 +88,8 @@ private fun JSONObject.describeStep() = listOf(str("name"),str("sport"),compactG
                 if(previous!=null && current!=null) previous.zip(current).filter { it.first!=it.second }.forEach { (l,r) ->
                     Text(l.ifBlank { "Neu" }+" → "+r.ifBlank { "entfernt" },color=color,fontWeight=FontWeight.Bold)
                 }
-                val from=before?.steps().orEmpty()
-                val to=after?.steps().orEmpty()
+                val from=before?.items("swimBlock").orEmpty()+before?.steps().orEmpty()
+                val to=after?.items("swimBlock").orEmpty()+after?.steps().orEmpty()
                 var showAll by remember(new,id) { mutableStateOf(false) }
                 val count=maxOf(from.size,to.size)
                 if(count>3) TextButton(onClick={showAll=!showAll}) {

@@ -66,8 +66,8 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
         s.limit("drink", 1, 600)
         s.limit("food", 1, 600)
         require(s.getJSONArray("steps").length() in (if(s.swim()) 0 else 1)..300) { "Abschnitte fehlen" }
-        for (x in s.steps()) {
-            require(x.str("name").isNotBlank() && x.str("name").length <= 100)
+        for (x in s.steps()+s.items("swimBlock")) {
+            require(x.str("exercise").isNotBlank() || (x.str("name").isNotBlank() && x.str("name").length <= 100))
             require(x.optString("sport", s.str("sport")) in sports)
             require(listOf("seconds", "reps", "meters", "manual").count { x.has(it) } == 1) { "Genau ein Abschnittsziel angeben" }
             if(x.has("manual")) require(x.get("manual")==true)

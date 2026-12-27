@@ -24,13 +24,13 @@ internal fun JSONObject.displayTarget():String {
 
 // Display only. Never feed an estimate back into the plan, matching, or recorded totals.
 internal fun JSONObject.agendaDuration():String {
-    val steps=steps()
+    val steps=(items("swimBlock")+steps()).filterNot { it.optBoolean("transition") }
     if(steps.isEmpty()) {
         val start=str("time").takeIf { it.isNotBlank() } ?: return ""
         val end=str("until").takeIf { it.isNotBlank() } ?: return ""
         return duration(Duration.between(LocalTime.parse(start),LocalTime.parse(end)).seconds)
     }
-    if(steps.all { it.has("seconds") }) return duration(seconds())
+    if(steps.all { it.has("seconds") }) return duration(steps.sumOf { it.optLong("seconds") })
     var total=0.0
     for(step in steps) {
         total+=when {

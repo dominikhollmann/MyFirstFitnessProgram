@@ -3,7 +3,7 @@
   "type": "object",
   "properties": {
     "version": {
-      "const": 1
+      "const": 2
     },
     "basis": {
       "type": "string",
@@ -60,6 +60,40 @@
         "datum"
       ],
       "additionalProperties": false
+    },
+    "uebungen": {
+      "type": "object",
+      "properties": {
+        "neu": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/exercise"
+          },
+          "maxItems": 300,
+          "minItems": 0
+        },
+        "aendern": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/exercise"
+          },
+          "maxItems": 300,
+          "minItems": 0
+        },
+        "entfernen": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          },
+          "maxItems": 300,
+          "minItems": 0
+        }
+      },
+      "required": [],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -69,149 +103,23 @@
   "additionalProperties": false,
   "$defs": {
     "step": {
-      "type": "object",
-      "properties": {
-        "aufgabe": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "pattern": "\\S"
-        },
-        "uebung": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "pattern": "\\S"
-        },
-        "bereich": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
-          "pattern": "\\S"
-        },
-        "beschreibung": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1500,
-          "pattern": "\\S"
-        },
-        "hinweise": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 180,
-            "pattern": "\\S"
-          },
-          "maxItems": 12,
-          "minItems": 0
-        },
-        "ausruestung": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 180,
-            "pattern": "\\S"
-          },
-          "maxItems": 12,
-          "minItems": 0
-        },
-        "ansage": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 180,
-          "pattern": "\\S"
-        },
-        "alternativen": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 180,
-            "pattern": "\\S"
-          },
-          "maxItems": 12,
-          "minItems": 0
-        },
-        "sport": {
-          "enum": [
-            "Radfahren",
-            "Laufen",
-            "Schwimmen",
-            "Krafttraining",
-            "Wechsel",
-            "Bouldern",
-            "Wandern",
-            "Sonstiges"
-          ]
-        },
-        "sekunden": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 86400
-        },
-        "minuten": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1440
-        },
-        "meter": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 500000
-        },
-        "wiederholungen": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1000
-        },
-        "manuell": {
-          "const": true
-        },
-        "pause": {
-          "const": true
-        },
-        "puls": {
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 250
-          },
-          "maxItems": 2,
-          "minItems": 2
-        }
-      },
-      "required": [
-        "aufgabe"
-      ],
-      "additionalProperties": false,
       "oneOf": [
         {
-          "required": [
-            "sekunden"
-          ]
+          "$ref": "#/$defs/task"
         },
         {
+          "type": "object",
+          "properties": {
+            "pause": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          },
           "required": [
-            "minuten"
-          ]
-        },
-        {
-          "required": [
-            "meter"
-          ]
-        },
-        {
-          "required": [
-            "wiederholungen"
-          ]
-        },
-        {
-          "required": [
-            "manuell"
-          ]
+            "pause"
+          ],
+          "additionalProperties": false
         }
       ]
     },
@@ -254,18 +162,6 @@
           "pattern": "\\S",
           "format": "date"
         },
-        "sport": {
-          "enum": [
-            "Radfahren",
-            "Laufen",
-            "Schwimmen",
-            "Krafttraining",
-            "Wechsel",
-            "Bouldern",
-            "Wandern",
-            "Sonstiges"
-          ]
-        },
         "titel": {
           "type": "string",
           "minLength": 1,
@@ -338,26 +234,19 @@
           "minimum": 1,
           "maximum": 600
         },
-        "abschnitte": {
+        "bloecke": {
           "type": "array",
           "items": {
-            "oneOf": [
-              {
-                "$ref": "#/$defs/step"
-              },
-              {
-                "$ref": "#/$defs/block"
-              }
-            ]
+            "$ref": "#/$defs/sportBlock"
           },
-          "maxItems": 300,
-          "minItems": 0
+          "maxItems": 16,
+          "minItems": 1
         }
       },
       "required": [
         "datum",
-        "sport",
-        "titel"
+        "titel",
+        "bloecke"
       ],
       "additionalProperties": false
     },
@@ -377,18 +266,6 @@
           "pattern": "\\S",
           "format": "date"
         },
-        "sport": {
-          "enum": [
-            "Radfahren",
-            "Laufen",
-            "Schwimmen",
-            "Krafttraining",
-            "Wechsel",
-            "Bouldern",
-            "Wandern",
-            "Sonstiges"
-          ]
-        },
         "titel": {
           "type": "string",
           "minLength": 1,
@@ -461,6 +338,436 @@
           "minimum": 1,
           "maximum": 600
         },
+        "bloecke": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sportBlock"
+          },
+          "maxItems": 16,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "datum",
+        "titel",
+        "id",
+        "bloecke"
+      ],
+      "additionalProperties": false
+    },
+    "exercise": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "\\S"
+        },
+        "bereich": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "\\S"
+        },
+        "beschreibung": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "\\S"
+        },
+        "zieltyp": {
+          "enum": [
+            "dauer",
+            "strecke",
+            "wiederholungen",
+            "manuell"
+          ]
+        },
+        "hinweise": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "maxItems": 12,
+          "minItems": 0
+        },
+        "ausruestung": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "maxItems": 12,
+          "minItems": 0
+        },
+        "alternativen": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "maxItems": 12,
+          "minItems": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "bereich",
+        "beschreibung",
+        "zieltyp"
+      ],
+      "additionalProperties": false
+    },
+    "intensity": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "puls"
+            },
+            "von": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250
+            },
+            "bis": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 250
+            }
+          },
+          "required": [
+            "typ",
+            "von",
+            "bis"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "geschwindigkeit"
+            },
+            "von": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 360
+            },
+            "bis": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 360
+            }
+          },
+          "required": [
+            "typ",
+            "von",
+            "bis"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "pace_km"
+            },
+            "von": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5,
+              "pattern": "^[0-9]{2}:[0-5][0-9]$"
+            },
+            "bis": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5,
+              "pattern": "^[0-9]{2}:[0-5][0-9]$"
+            }
+          },
+          "required": [
+            "typ",
+            "von",
+            "bis"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "pace_100m"
+            },
+            "von": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5,
+              "pattern": "^[0-9]{2}:[0-5][0-9]$"
+            },
+            "bis": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5,
+              "pattern": "^[0-9]{2}:[0-5][0-9]$"
+            }
+          },
+          "required": [
+            "typ",
+            "von",
+            "bis"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "subjektiv"
+            },
+            "wert": {
+              "enum": [
+                "Sehr locker",
+                "Locker",
+                "Moderat",
+                "Anstrengend",
+                "Sehr anstrengend"
+              ]
+            }
+          },
+          "required": [
+            "typ",
+            "wert"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "extent": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "sekunden"
+            },
+            "wert": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 86400
+            }
+          },
+          "required": [
+            "typ",
+            "wert"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "minuten"
+            },
+            "wert": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            }
+          },
+          "required": [
+            "typ",
+            "wert"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "meter"
+            },
+            "wert": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500000
+            }
+          },
+          "required": [
+            "typ",
+            "wert"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "wiederholungen"
+            },
+            "wert": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          },
+          "required": [
+            "typ",
+            "wert"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "typ": {
+              "const": "manuell"
+            },
+            "wert": {
+              "const": true
+            }
+          },
+          "required": [
+            "typ"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "task": {
+      "type": "object",
+      "properties": {
+        "aufgabe": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "\\S"
+        },
+        "uebung": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ansage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "\\S"
+        },
+        "intensitaet": {
+          "$ref": "#/$defs/intensity"
+        },
+        "umfang": {
+          "$ref": "#/$defs/extent"
+        },
+        "sekunden": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "minuten": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "meter": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500000
+        },
+        "wiederholungen": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "manuell": {
+          "const": true
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "aufgabe"
+              ]
+            },
+            {
+              "required": [
+                "uebung"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "required": [
+                "umfang"
+              ]
+            },
+            {
+              "required": [
+                "sekunden"
+              ]
+            },
+            {
+              "required": [
+                "minuten"
+              ]
+            },
+            {
+              "required": [
+                "meter"
+              ]
+            },
+            {
+              "required": [
+                "wiederholungen"
+              ]
+            },
+            {
+              "required": [
+                "manuell"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "sportBlock": {
+      "type": "object",
+      "properties": {
+        "sport": {
+          "enum": [
+            "Radfahren",
+            "Laufen",
+            "Schwimmen",
+            "Krafttraining",
+            "Bouldern",
+            "Wandern",
+            "Sonstiges"
+          ]
+        },
         "abschnitte": {
           "type": "array",
           "items": {
@@ -478,10 +785,7 @@
         }
       },
       "required": [
-        "datum",
-        "sport",
-        "titel",
-        "id"
+        "sport"
       ],
       "additionalProperties": false
     }

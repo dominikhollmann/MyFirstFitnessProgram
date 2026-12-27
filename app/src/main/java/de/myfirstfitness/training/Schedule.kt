@@ -93,7 +93,7 @@ fun JSONObject.targetLabel():String {
 }
 
 fun Data.candidates(log:JSONObject) = plan().onDay(LocalDate.parse(log.str("date"))).filter {
-    it.str("sport")==log.str("sport") && !containsKey("skip:"+it.str("id")) &&
+    it.bars()==log.bars() && !containsKey("skip:"+it.str("id")) &&
         forSession(it.str("id")).let { existing -> existing==null || existing.str("id")==log.str("id") }
 }
 

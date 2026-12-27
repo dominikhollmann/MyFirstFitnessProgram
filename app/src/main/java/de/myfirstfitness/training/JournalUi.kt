@@ -85,14 +85,29 @@ import java.util.Locale
     var km by rememberSaveable { mutableStateOf(if(s.has("meters")) java.math.BigDecimal.valueOf(s.getDouble("meters"))
         .movePointLeft(if(s.manualSwim()) 0 else 3).stripTrailingZeros().toPlainString().replace('.',',') else "") }
     var error by remember { mutableStateOf("") }
-    val corrected=if(!editing) s else if(s.manualSwim()) s.swimTotals(duration,km) else s.correctTotals(duration,km)
+    val swim=s.optJSONObject("swimActual")
+    var swimMinutes by rememberSaveable { mutableStateOf(swim?.optLong("elapsed")?.takeIf { it>0 }?.div(60)?.toString().orEmpty()) }
+    var swimMeters by rememberSaveable { mutableStateOf(swim?.str("meters").orEmpty()) }
+    val corrected=if(s.withSwim()) s.withSwimValues(swimMinutes,swimMeters) else if(!editing) s else if(s.manualSwim()) s.swimTotals(duration,km) else s.correctTotals(duration,km)
     val choices=db.candidates(s)
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
     PageTitle(s.title())
     s.optJSONObject("heartRate")?.let { PulseReport(it) }
     Note(s.str("date")+" · "+s.recordedTime()+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
-    TextButton(onClick={editing=!editing;error=""}) {Text(if(editing) "Änderungen an Messwerten verwerfen" else "Dauer und Strecke bearbeiten")}
+    if(s.withSwim()) Block {
+        Head("Schwimmen · vor dem Wechsel")
+        SwimFields(swimMinutes,swimMeters,{swimMinutes=it},{swimMeters=it})
+    }
+    if(s.bars().size>1 && s.items("blockResults").isNotEmpty()) Block {
+        Head("Aufgezeichnete Blöcke")
+        s.items("blockResults").forEach { b ->
+            Text(b.str("sport")+" · "+b.recordedTime()+
+                (if(b.optDouble("meters",0.0)>0) " · "+b.distance() else "")+
+                (b.optJSONObject("heartRate")?.let { " · Ø "+it.str("avgBpm")+" bpm" } ?: ""))
+        }
+    }
+    if(!s.withSwim()) TextButton(onClick={editing=!editing;error=""}) {Text(if(editing) "Änderungen an Messwerten verwerfen" else "Dauer und Strecke bearbeiten")}
     if(editing && s.manualSwim()) Block {
         SwimFields(duration,km,{duration=it},{km=it})
     } else if(editing) Block {
@@ -102,7 +117,9 @@ import java.util.Locale
         Note("Die ursprünglichen Messwerte, Abschnitte und GPS-Punkte bleiben erhalten.")
     }
     if(s.steps().any { it.has("actual") }) Block { s.steps().filter { it.has("actual") }.forEach {
-        Text(it.str("name")+" · "+if(it.has("actualReps")) it.str("actualReps")+" ×" else clock(it.optLong("actual")))
+        Text(it.str("name")+" · "+(if(it.has("actualReps")) it.str("actualReps")+" ×" else clock(it.optLong("actual")))+
+            (if(it.optDouble("actualMeters",0.0)>0) " · "+distanceLabel(it.optLong("actualMeters")) else "")+
+            (it.optJSONObject("heartRate")?.let { rate -> " · Ø "+rate.str("avgBpm")+" bpm" } ?: ""))
     } }
     Block {
         FitScore(fit){fit=it}
@@ -165,6 +182,9 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     var note by rememberSaveable {mutableStateOf("")}
     var fit by rememberSaveable {mutableIntStateOf(0)}
     val swimming=sport=="Schwimmen"
+    val combo=plan?.withSwim()==true
+    var swimMinutes by rememberSaveable { mutableStateOf("") }
+    var swimMeters by rememberSaveable { mutableStateOf("") }
     var knees by rememberSaveable(swimming) {mutableIntStateOf(if(swimming) -1 else 0)}
     var error by remember {mutableStateOf(false)}
     PageTitle(if(swimming) "Schwimmen nachtragen" else "Einheit nachtragen")
@@ -190,6 +210,11 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
             Note("Alle Angaben sind freiwillig.")
             SwimFields(minutes,km,{minutes=it},{km=it})
         } else {
+            if(combo) {
+                Head("Schwimmen")
+                SwimFields(swimMinutes,swimMeters,{swimMinutes=it},{swimMeters=it})
+                Head("Übrige Blöcke und Wechsel")
+            }
             OutlinedTextField(minutes,{if (minuteInput.matches(it)) minutes=it},
                 label={Text("Dauer in Minuten")}, singleLine=true, modifier=Modifier.fillMaxWidth(),
                 keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
@@ -205,13 +230,16 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     Primary(if(swimming && plan!=null) "Als erledigt speichern" else "Speichern") {
         val d=runCatching { LocalDate.parse(date) }.getOrNull()
         if(d==null || d>LocalDate.now()) { error=true; return@Primary }
-        val base=newLog(plan ?: JSONObject().put("sport",sport),d)
+        val base=newLog(plan?.let { db.resolveSession(it) } ?: JSONObject().put("sport",sport),d)
         val log=if(swimming) base.swimTotals(minutes,km) else {
             val duration=minutes.toLongOrNull()
             val distance=km.replace(',','.').toDoubleOrNull()
             if(duration==null || duration !in 1..1440 ||
                 (km.isNotBlank() && (distance==null || distance !in 0.0..2000.0))) null
-            else base.put("elapsed",duration*60).put("meters",distance?.times(1000))
+            else {
+                base.put("elapsed",duration*60).put("meters",distance?.times(1000))
+                if(combo) base.withSwimValues(swimMinutes,swimMeters) else base
+            }
         }
         if(log==null) error=true
         else {
@@ -228,7 +256,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     val yesterday=today.minusDays(1)
     val key="check:$today"
     val check=db[key] ?: JSONObject()
-    val sessions=db.plan().onDay(today)
+    val sessions=db.plan().onDay(today).map { db.resolveSession(it) }
     PageTitle("Morgenbericht")
     Note(today.format(fullDate))
     Block {
@@ -239,10 +267,10 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         }
         val packing=buildSet {
             for(s in sessions) {
-                s.steps().forEach { addAll(it.words("equipment")) }
+                (s.items("swimBlock")+s.steps()).forEach { addAll(it.words("equipment")) }
                 if(s.has("food")) add("Verpflegung")
                 if(s.has("drink")) add("Trinkflasche")
-                (s.steps().map { it.str("sport") }+s.str("sport")).forEach {
+                s.bars().forEach {
                     when(it) {
                         "Radfahren" -> add("Helm und Radlicht")
                         "Laufen" -> add("Laufschuhe")
@@ -316,13 +344,19 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
             }
         }
     }
+    if(week.any { it.bars().size>1 }) Block {
+        Head("Zeit je Sportart")
+        week.flatMap { it.statsParts() }.groupBy { it.str("sport") }.forEach { (name,list) ->
+            Text(name+" · "+if(list.none { it.has("elapsed") }) "–" else clock(list.sumOf { it.optLong("elapsed") }))
+        }
+    }
     Head("Verlauf")
     val history=remember(db,mode) { db.historyRows(logs,includeSkipped=mode!=2) }
     if(logs.isNotEmpty()) Note("Zum Bearbeiten oder Löschen eine Aktivität antippen.")
     if(history.isEmpty()) Note("Noch keine passenden Aktivitäten.")
     history.forEach { row ->
         val s=row.entry
-        SportRow(s.str("sport"),s.title(),s.str("date")+" · "+row.result.label,mark=row.result.mark) {
+        SportRow(s.str("sport"),s.title(),s.str("date")+" · "+row.result.label,mark=row.result.mark,bars=s.bars()) {
             if(row.result.mark==DayMark.SKIPPED) skipped(s) else open("log:"+s.str("id"))
         }
     }
