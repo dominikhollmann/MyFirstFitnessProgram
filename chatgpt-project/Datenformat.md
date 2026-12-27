@@ -36,3 +36,9 @@ Optional genau eine `intensitaet` ergänzen. Keine parallelen Zielbereiche angeb
 ## Rückblick
 
 `sessions` enthält Einheiten mit Status. In `activities` stehen gemeinsame Bewertungen, Notizen und Gesamtwerte. `bloecke` enthält aufgezeichnete Teilzeiten, Strecken und verfügbare Pulszusammenfassungen inklusive Wechsel. `steps` enthält tatsächliche Werte in `actual` (Sekunden), `actualMeters`, `actualReps` sowie ggf. `heartRate`. Blockindex und Sportart zusammen auswerten. Gesamtwerte enthalten nachgetragene Schwimmwerte bereits. Fehlende Messungen niemals als Null interpretieren.
+
+## Abschlussprüfung
+
+Im selben Verzeichnis wie `validate.py` muss `schema.json` liegen. Mit `python validate.py aenderungen.json --daten trainingsdaten.json` den fertigen Vorschlag prüfen. Nur Exitcode 0 mit erfolgreichem Planabgleich erlaubt das Schreiben. `--nur-format` dient ausschließlich zum Testen einzelner Beispiele.
+
+Geprüft werden der exportierte Stand, offene Einheiten, Übungsreferenzen, Zieltypen, Zeiten und Reihenfolge. Die App hat bei der Übernahme den letzten Stand und prüft zusätzlich lokal bekannte Einschränkungen wie laufende Trainings, archivierte IDs und Größenlimits. Die technische Prüfung beurteilt nicht die sportliche Eignung des Plans.

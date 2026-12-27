@@ -27,6 +27,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Planprüfung mit synthetischen Trainingsdaten
+        run: python3 -B -m unittest discover -s chatgpt-project -p 'test_*.py'
       - name: Coach budget and API tests
         run: node --experimental-sqlite --test coach/test/*.test.mjs
       - name: Tests, Lint und Release-APK

@@ -1,0 +1,109 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from validate import load_file, validate
+
+
+ROOT = Path(__file__).parent
+SCHEMA = load_file(ROOT / "schema.json")
+
+
+class PlanTest(unittest.TestCase):
+    def setUp(self):
+        self.plan = load_file(ROOT / "beispiele.json")
+        self.step = self.plan["neu"][0]["bloecke"][1]["abschnitte"][0]["abschnitte"][0]
+        self.current = dict(id="lauf", datum="2027-01-05", titel="Training", status="geplant",
+                            bloecke=[dict(sport="Krafttraining", abschnitte=[
+                                dict(uebung="standard-0", sekunden=30)])])
+        self.state = dict(version=2, today="2027-01-04", basis="initial", sessions=[self.current],
+                          uebungen=[dict(id="standard-0", name="Plank", zieltyp="dauer")])
+
+    def verify(self):
+        validate(self.plan, SCHEMA, self.state)
+
+    def rejected(self, message):
+        with self.assertRaisesRegex(ValueError, message):
+            self.verify()
+
+    def test_examples(self):
+        self.verify()
+        self.assertEqual(len(self.state["uebungen"]), 1)
+
+    def test_stale(self):
+        self.plan["basis"] = "alt"
+        self.rejected("veraltet")
+
+    def test_unknown_exercise(self):
+        self.step["uebung"] = "erfunden"
+        self.rejected("erfunden")
+
+    def test_wrong_unit_in_round(self):
+        self.step["wiederholungen"] = self.step.pop("sekunden")
+        self.rejected("standard-0.*dauer")
+
+    def test_existing_reference(self):
+        self.plan = dict(version=2, basis="initial", uebungen=dict(entfernen=["standard-0"]))
+        self.rejected("standard-0")
+        self.plan["entfernen"] = ["lauf"]
+        self.verify()
+
+    def test_target_change(self):
+        self.plan = dict(version=2, basis="initial", uebungen=dict(aendern=[
+            dict(id="standard-0", name="Plank", zieltyp="wiederholungen", bereich="Kraft",
+                 beschreibung="Test")]))
+        self.rejected("wiederholungen")
+
+    def test_locked(self):
+        self.plan["entfernen"] = ["lauf"]
+        for status in ("erfasst", "ausgefallen", "ungeklärt"):
+            self.current["status"] = status
+            self.rejected("Gesperrte")
+
+    def test_missing_data(self):
+        del self.state["sessions"]
+        self.rejected("unvollständig")
+
+    def test_previous_day(self):
+        self.plan["neu"][0]["datum"] = "2026-12-01"
+        self.rejected("Vergangenheit")
+
+    def test_cycle(self):
+        self.plan["neu"][0].update(ref="eins", nach="zwei")
+        self.plan["neu"][1].update(ref="zwei", nach="eins", datum="2027-01-05")
+        self.rejected("Kreis")
+
+    def test_missing_parent(self):
+        self.plan["neu"][0]["nach"] = "lauf"
+        self.verify()
+        self.plan["entfernen"] = ["lauf"]
+        self.rejected("fehlende Einheit")
+
+    def test_invalid_time(self):
+        self.plan["neu"][0]["erinnerung"] = 15
+        self.rejected("Uhrzeit")
+
+    def test_duplicate_name(self):
+        self.plan["uebungen"]["neu"][0]["name"] = "PLANK"
+        self.rejected("Doppelter")
+
+    def test_missing_session(self):
+        self.plan["entfernen"] = ["fehlt"]
+        self.rejected("Unbekannte Einheit")
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / "trainingsdaten.json"
+            proposal = Path(folder) / "aenderungen.json"
+            state.write_text(json.dumps(self.state), encoding="utf-8")
+            cmd = [sys.executable, str(ROOT / "validate.py"), str(proposal), "--daten", str(state)]
+            for expected, raw in [(0, json.dumps(self.plan)), (1, '{"basis":"x","basis":"y"}'),
+                                  (1, json.dumps(self.plan).replace("standard-0", "plank-99"))]:
+                proposal.write_text(raw, encoding="utf-8")
+                result = subprocess.run(cmd, capture_output=True)
+                self.assertEqual(expected, result.returncode, result.stderr)
+                self.assertEqual(raw, proposal.read_text(encoding="utf-8"))
+                self.assertEqual(json.dumps(self.state), state.read_text(encoding="utf-8"))

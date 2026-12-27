@@ -1,4 +1,5 @@
-"""Lokale Vorprüfung. python validate.py beispiele.json [schema.json]"""
+"""Offline-Prüfung für My TrAIner v2. Benötigt nur Python und schema.json."""
+import argparse
 import json
 import re
 import sys
@@ -19,7 +20,7 @@ def unique(pairs):
     return result
 
 
-def validate(value, schema):
+def validate(value, schema, state=None):
     """Prüft die im mitgelieferten Schema benutzten Schlüsselwörter."""
     def visit(v, rule, path):
         if "$ref" in rule:
@@ -55,7 +56,7 @@ def validate(value, schema):
             for n, item in enumerate(v):
                 visit(item, rule["items"], f"{path}[{n}]")
         elif kind == "string":
-            check(type(v) is str and 0 < len(v) <= rule.get("maxLength", 100)
+            check(type(v) is str and 0 < len(v.encode("utf-16-le")) // 2 <= rule.get("maxLength", 100)
                   and re.search(rule["pattern"], v), path)
             if rule.get("format") == "date":
                 check(date.fromisoformat(v).isoformat() == v, path)
@@ -73,41 +74,153 @@ def validate(value, schema):
         if scope is catalog:
             ids.extend(x["id"] for x in catalog.get("neu", []))
         check(len(set(ids)) == len(ids), "Doppelte ID")
-    definitions = {x["id"]: x["zieltyp"] for op in ("neu", "aendern") for x in catalog.get(op, [])}
-    for session in value.get("neu", []) + value.get("aendern", []):
-        check(not ("zeit" in session and "tageszeit" in session), "Doppelte Zeitangabe")
-        count = len(session["bloecke"]) - 1
-        for index, block in enumerate(session["bloecke"]):
-            sport = block["sport"]
-            check(sport != "Schwimmen" or index == 0, "Schwimmen zuerst")
-            check(block.get("abschnitte") or sport == "Schwimmen", "Abschnitte fehlen")
-            for group in block.get("abschnitte", []):
-                steps = group.get("abschnitte", [group])
-                count += group.get("runden", 1) * len(steps)
-                for step in steps:
-                    if "pause" in step:
-                        continue
-                    key = step.get("uebung")
-                    check(key not in catalog.get("entfernen", []), "Entfernte Übung")
-                    kinds = {"minuten": "dauer", "sekunden": "dauer", "meter": "strecke",
-                             "wiederholungen": "wiederholungen", "manuell": "manuell"}
-                    unit = step["umfang"]["typ"] if "umfang" in step else next(k for k in kinds if k in step)
-                    check(key not in definitions or definitions[key] == kinds[unit], "Falscher Zieltyp")
-                    i = step.get("intensitaet", {})
-                    if "von" in i:
-                        check(i["von"] <= i["bis"] and i["von"] != "00:00", "Ungültiger Bereich")
-                        if i["typ"] != "puls":
-                            check(sport in ("Laufen", "Radfahren", "Wandern", "Schwimmen"), "Sportart")
-                        if i["typ"].startswith("pace"):
-                            check((sport == "Schwimmen") == (i["typ"] == "pace_100m"), "Pace-Einheit")
-        check(count <= 300, "Über 300 Abschnitte")
+    if state is not None:
+        check_state(value, state)
+    else:
+        definitions = {x["id"]: x for op in ("neu", "aendern") for x in catalog.get(op, [])}
+        for op in ("neu", "aendern"):
+            for n, session in enumerate(value.get(op, [])):
+                check_session(session, definitions, f"{op}[{n}]", set(catalog.get("entfernen", [])))
+
+
+KINDS = {"minuten": "dauer", "sekunden": "dauer", "meter": "strecke",
+         "wiederholungen": "wiederholungen", "manuell": "manuell"}
+
+
+def check_session(session, definitions, path, removed=None):
+    check(not ("zeit" in session and "tageszeit" in session), path + " hat zwei Zeitangaben")
+    if "bis" in session:
+        check("zeit" in session and session["zeit"] < session["bis"], path + " braucht eine frühere Startzeit")
+    check("erinnerung" not in session or "zeit" in session, path + " braucht eine Uhrzeit für die Erinnerung")
+    check(not session.get("direkt") or not session.get("pauseMinuten"), path + " hat eine Pause trotz direkt")
+    if "pauseMinuten" in session or session.get("direkt"):
+        check("nach" in session, path + ".nach fehlt")
+    count = len(session["bloecke"]) - 1
+    for index, block in enumerate(session["bloecke"]):
+        sport = block["sport"]
+        prefix = f"{path}.bloecke[{index}]"
+        check(sport != "Schwimmen" or index == 0, prefix + " muss zuerst stehen")
+        check(block.get("abschnitte") or sport == "Schwimmen", prefix + " hat keine Abschnitte")
+        for j, group in enumerate(block.get("abschnitte", [])):
+            steps = group.get("abschnitte", [group])
+            count += group.get("runden", 1) * len(steps)
+            for k, step in enumerate(steps):
+                loc = f"{prefix}.abschnitte[{j}]"
+                if "runden" in group:
+                    loc += f".abschnitte[{k}]"
+                if "pause" in step:
+                    continue
+                if "uebung" in step:
+                    key = step["uebung"]
+                    if removed is None or key in removed:
+                        check(key in definitions, f"{loc} verweist auf unbekannte oder entfernte Übung {key}")
+                    if key in definitions:
+                        unit = step["umfang"]["typ"] if "umfang" in step else next(k for k in KINDS if k in step)
+                        expected = definitions[key]["zieltyp"]
+                        check(expected == KINDS[unit], f"{loc} erwartet für {key} den Zieltyp {expected}, erhielt {unit}")
+                i = step.get("intensitaet", {})
+                if "von" in i:
+                    check(i["von"] <= i["bis"] and i["von"] != "00:00", loc + " hat einen ungültigen Bereich")
+                    if i["typ"] != "puls":
+                        check(sport in ("Laufen", "Radfahren", "Wandern", "Schwimmen"), loc + " hat ein unpassendes Tempoziel")
+                    if i["typ"].startswith("pace"):
+                        check((sport == "Schwimmen") == (i["typ"] == "pace_100m"), loc + " hat die falsche Pace-Einheit")
+                        check(i["von"] >= ("00:01" if sport == "Schwimmen" else "00:10"), loc + " ist zu schnell")
+    check(count <= 300, path + " hat mehr als 300 Abschnitte")
+
+
+def indexed(state, field):
+    rows = state.get(field)
+    check(isinstance(rows, list), "Trainingsdaten unvollständig, Liste fehlt für " + field)
+    result = {}
+    for row in rows:
+        key = row["id"]
+        check(isinstance(key, str) and key and key not in result, "Ungültige oder doppelte ID in " + field)
+        result[key] = row
+    return result
+
+
+def check_state(change, state):
+    check(isinstance(state, dict) and state.get("version") == 2, "Trainingsdaten in Version 2 erforderlich")
+    check(state.get("basis") == change["basis"], "Planstand veraltet. Trainingsdaten neu lesen.")
+    today = date.fromisoformat(state["today"]).isoformat()
+    library = indexed(state, "uebungen")
+    sessions = indexed(state, "sessions")
+    catalog = change.get("uebungen", {})
+    for key in catalog.get("entfernen", []):
+        check(key in library, "Unbekannte Übung zum Entfernen " + key)
+        del library[key]
+    for op in ("neu", "aendern"):
+        for item in catalog.get(op, []):
+            key = item["id"]
+            check((key in library) == (op == "aendern"), f"uebungen.{op} hat eine unpassende ID {key}")
+            library[key] = item
+    names = [e["name"].strip().lower() for e in library.values()]
+    check(len(names) == len(set(names)), "Doppelter Übungsname")
+
+    # Nur eine Kopie des Index ändern. Die bisherige Historie bleibt unberührt.
+    for s in sessions.values():
+        check(s.get("status") in ("geplant", "erfasst", "ausgefallen", "ungeklärt"),
+              "Fehlender oder unbekannter Status bei " + s["id"])
+    locked = {key for key, s in sessions.items() if s["status"] != "geplant" or s["datum"] < today}
+    existing = set(sessions)
+    edited = {s["id"] for s in change.get("aendern", [])}
+    for key in change.get("entfernen", []) + [s["id"] for s in change.get("aendern", [])]:
+        check(key in existing, "Unbekannte Einheit " + key)
+        check(key not in locked, "Gesperrte Einheit " + key)
+    for key in change.get("entfernen", []):
+        del sessions[key]
+    for s in change.get("aendern", []):
+        sessions[s["id"]] = s
+    for n, s in enumerate(change.get("neu", [])):
+        key = s.get("ref", n)
+        check(key not in existing and key not in sessions, f"neu[{n}] hat eine doppelte ref {key}")
+        sessions[key] = s
+    check(len(sessions) <= 730, "Zu viele Einheiten")
+    for key, s in sessions.items():
+        path = f"neu[{key}]" if isinstance(key, int) else f"Einheit {key}"
+        if key not in locked:
+            check(s["datum"] >= today, path + " liegt in der Vergangenheit")
+            check_session(s, library, path)
+        current = key
+        seen = {key}
+        while "nach" in s:
+            parent = s["nach"]
+            check(parent not in seen, path + " hat einen Kreis in der Reihenfolge")
+            seen.add(parent)
+            # Der Drive-Auszug enthält nur die letzten 28 Tage und die Zukunft.
+            if parent not in sessions and parent not in existing and current in existing and current not in edited:
+                break
+            check(parent in sessions, f"{path} verweist auf fehlende Einheit {parent}")
+            check(sessions[parent]["datum"] <= s["datum"], path + " liegt vor der vorherigen Einheit")
+            current = parent
+            s = sessions[parent]
+
+
+def load_file(path):
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("aenderungen", type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--daten", type=Path, help="Aktuelle Trainingsdaten aus Drive")
+    mode.add_argument("--nur-format", action="store_true", help="Nur für isolierte Beispiele")
+    args = parser.parse_args()
+    try:
+        schema = load_file(Path(__file__).with_name("schema.json"))
+        state = load_file(args.daten) if args.daten else None
+        if args.daten:
+            check(isinstance(state, dict), "Ungültige Trainingsdaten")
+        raw = args.aenderungen.read_text(encoding="utf-8")
+        check(len(raw.encode("utf-16-le")) <= 1000000, "Vorschlag zu groß")
+        validate(json.loads(raw, object_pairs_hook=unique), schema, state)
+    except (ValueError, OSError, KeyError, TypeError, AttributeError, StopIteration, RecursionError) as error:
+        sys.exit(f"Fehler: {error}")
+    print("Format und Planabgleich erfolgreich. Endprüfung in der App." if state is not None
+          else "Nur Format geprüft. Abgleich mit den Trainingsdaten fehlt.")
 
 
 if __name__ == "__main__":
-    try:
-        schema_file = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).with_name("schema.json")
-        data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"), object_pairs_hook=unique)
-        validate(data, json.loads(schema_file.read_text(encoding="utf-8")))
-        print("Format gültig. Aktuellen Stand und gesperrte Einheiten prüft die App.")
-    except (ValueError, OSError, IndexError, KeyError) as error:
-        sys.exit(f"Fehler: {error}")
+    main()
