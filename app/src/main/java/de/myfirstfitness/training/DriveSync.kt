@@ -72,7 +72,7 @@ internal fun replacement(doc:JSONObject,text:String):JSONObject {
     val end=doc.getJSONObject("body").items("content").last().getInt("endIndex")-1
     if(end>1) operations.put(JSONObject().put("deleteContentRange",JSONObject().put("range",
         JSONObject().put("startIndex",1).put("endIndex",end))))
-    operations.put(JSONObject().put("insertText",JSONObject().put("location",JSONObject().put("index",1)).put("text",text)))
+    if(text.isNotEmpty()) operations.put(JSONObject().put("insertText",JSONObject().put("location",JSONObject().put("index",1)).put("text",text)))
     return JSONObject().put("requests",operations).put("writeControl",JSONObject().put("requiredRevisionId",doc.getString("revisionId")))
 }
 
@@ -183,6 +183,40 @@ internal suspend fun TrainingApp.undoDrive():Boolean=db.withTransaction {
     journal.save(Entry("version:"+restored.revision(),restored.toString()))
     journal.save(Entry("plan",restored.toString()))
     true
+}
+
+// Serialize against both plan import and summary export. Never queue a delayed
+// delete: a subsequent proposal may already belong to the new training history.
+internal suspend fun TrainingApp.resetTraining(includeDrive:Boolean)=withContext(Dispatchers.IO) {
+    syncing.withLock {
+        ensureIdle()
+        check(includeDrive==driveEnabled())
+        if(includeDrive) {
+            val input=requireNotNull(drivePrefs.getString("input",null))
+            val output=requireNotNull(drivePrefs.getString("output",null))
+            check(input!=output)
+            val auth=Tasks.await(Identity.getAuthorizationClient(this@resetTraining).authorize(driveRequest),30,TimeUnit.SECONDS)
+            val docs=Docs(requireNotNull(auth.accessToken))
+            docs.checkPrivate(input)
+            docs.checkPrivate(output)
+            val source=docs.call("/$input")
+            ensureActive()
+            check(driveEnabled())
+            if(documentText(source).isNotBlank()) docs.call("/$input:batchUpdate",replacement(source,""))
+        }
+        db.withTransaction {
+            ensureIdle()
+            check(includeDrive==driveEnabled())
+            val records=journal.all().freshTraining()
+            journal.clearPoints()
+            journal.clearPulses()
+            journal.clearEntries()
+            for(record in records) journal.save(record)
+            ensureIdle()
+        }
+        // The journal observer also schedules export on a plan change.
+        if(includeDrive) queueDrive()
+    }
 }
 
 class DriveWorker(private val ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
