@@ -21,10 +21,10 @@ internal fun targetBar(text:String,value:Double?,low:Double,high:Double):TargetB
     if(value==null) return TargetBar(text,null,0)
     val width=(high-low).coerceAtLeast(high*0.04).coerceAtLeast(0.01)
     val marker=when {
-        value<low -> 0.26-0.3*(low-value)/width
-        value>high -> 0.74+0.3*(value-high)/width
+        value<low -> 0.24-0.27*(low-value)/width
+        value>high -> 0.76+0.27*(value-high)/width
         low==high -> 0.5
-        else -> 0.32+0.36*(value-low)/(high-low)
+        else -> 0.29+0.42*(value-low)/(high-low)
     }
     return TargetBar(text,marker.coerceIn(0.02,0.98).toFloat(),when {
         value<low -> -1
@@ -78,6 +78,12 @@ internal class EnduranceMetrics(s:JSONObject) {
     private val meters=s.optDouble("meters",0.0)
     val distance=if(meters>0 || s.optBoolean("gps")) decimal(meters/1000,2) else "–"
     val elapsed=elapsedLabel(s.optLong("elapsed"))
+    val fraction=when {
+        step==null -> 0f
+        step.has("meters") -> 1f-((meters-s.optDouble("startMeters",0.0))/step.getDouble("meters")).toFloat()
+        step.has("seconds") -> 1f-s.phaseTime().toFloat()/step.getLong("seconds")
+        else -> 0f
+    }.coerceIn(0f,1f)
     val remaining=when {
         step==null -> Readout("Gesamtzeit",elapsed)
         step.has("meters") -> {

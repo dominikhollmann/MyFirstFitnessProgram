@@ -20,8 +20,9 @@ class TrainingService : Service(), LocationListener {
     companion object {
         val live = MutableStateFlow<JSONObject?>(null)
         val finished = MutableStateFlow<String?>(null)
-        fun send(ctx: Context, action: String, data: String? = null) {
+        fun send(ctx: Context, action: String, data: String? = null, stepToken:String?=null) {
             val i = Intent(ctx,TrainingService::class.java).setAction(action).putExtra("value",data)
+            if(stepToken!=null) i.putExtra("stepToken",stepToken)
             if (action == "start") ctx.startForegroundService(i) else ctx.startService(i)
         }
     }
@@ -64,10 +65,18 @@ class TrainingService : Service(), LocationListener {
         else live.value=s.copyJson()
     }
 
+    private var tone:ToneGenerator?=null
+    private fun signalCountdown(s:JSONObject) {
+        if(!s.countdownSignal()) return
+        if(tone==null) tone=runCatching { ToneGenerator(AudioManager.STREAM_MUSIC,65) }.getOrNull()
+        tone?.startTone(ToneGenerator.TONE_PROP_BEEP,120)
+    }
+
     private fun startTimer(s:JSONObject) {
         preparing=false
         anchor=SystemClock.elapsedRealtime()
         s.startRecording(System.currentTimeMillis())
+        signalCountdown(s)
         if(ready) announce(s)
         publish(s,true)
     }
@@ -228,7 +237,7 @@ class TrainingService : Service(), LocationListener {
         if(x!=null && (s.phaseTime()>=x.optLong("seconds",Long.MAX_VALUE) || meters>=x.optDouble("meters",Double.MAX_VALUE))) {
             advance(s)
             if(closing || s.optBoolean("paused")) return
-        }
+        } else signalCountdown(s)
         s.currentStep()?.let { step ->
             val duration=step.optLong("seconds")
             warning(step.str("name"),duration,duration-s.phaseTime())?.let { say(it) }
@@ -264,7 +273,9 @@ class TrainingService : Service(), LocationListener {
         if(s.currentStep()==null) return
         alerts.reset()
         resetSpeed(s)
+        tone?.stopTone()
         s.finishPhase()
+        signalCountdown(s)
         if(s.currentStep()?.optBoolean("transition")==true) previous=null
         if(s.currentStep()==null) {
             s.put("paused",true).put("complete",true)
@@ -293,6 +304,8 @@ class TrainingService : Service(), LocationListener {
             }
             return START_NOT_STICKY
         }
+        val token=i?.getStringExtra("stepToken")
+        if(token!=null && !s.matchesStep(token)) return START_NOT_STICKY
         val x=s.currentStep()
         when(i?.action) {
             "pause" -> if(!s.optBoolean("paused")) {
@@ -302,6 +315,7 @@ class TrainingService : Service(), LocationListener {
                 signal.reset()
                 previous=null
                 resetSpeed(s)
+                tone?.stopTone()
                 voice?.stop()
                 release()
             }
@@ -311,13 +325,17 @@ class TrainingService : Service(), LocationListener {
                 s.put("paused",false)
                 if(s.remove("announceAfterPause")==true) announce(s) else say("Weiter")
             }
+            "more", "less" -> s.changeCount(i.getStringExtra("value"),if(i.action=="more") 1 else -1)
+            "confirmStep" -> if(s.matchesStep(i.getStringExtra("value"))) advance(s)
             "next" -> advance(s)
             "previous" -> if(s.previousPhase()) {
                 previous=null
                 resetSpeed(s)
                 alerts.reset()
+                tone?.stopTone()
                 voice?.stop()
                 release()
+                signalCountdown(s)
                 if(!s.optBoolean("paused")) announce(s)
             }
             "swap" -> if(x!=null) {
@@ -334,6 +352,7 @@ class TrainingService : Service(), LocationListener {
                 it.put("actualReps",(it.optInt("actualReps")+i.getStringExtra("value")!!.toInt()).coerceAtLeast(0))
             }
             "end", "discard" -> {
+                tone?.stopTone()
                 val discard=i.action=="discard"
                 closing=true
                 sensor?.close()
@@ -437,6 +456,7 @@ class TrainingService : Service(), LocationListener {
         sensor?.close()
         worker.cancel()
         location.removeUpdates(this)
+        tone?.release()
         voice?.shutdown()
         release()
         live.value=null
