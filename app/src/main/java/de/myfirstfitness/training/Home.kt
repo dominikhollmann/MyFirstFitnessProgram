@@ -122,7 +122,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val launch by screen.collectAsState()
     LaunchedEffect(launch) {
         if(launch!=null) detailOrigin="Heute"
-        if(launch=="coach") page="Coach"
+        if(launch=="coach") page=if(app.driveEnabled()) "Plan" else "Coach"
         if(launch=="morning") page="Morgenbericht"
         if(launch=="today") page="Heute"
         screen.value=null
@@ -182,6 +182,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         }
     }
     fun coach(prompt:String) {
+        if(app.driveEnabled()) { page="Plan";return }
         question=prompt
         page="Coach"
         if(app.coach.paired.value && !app.coach.busy.value) {
@@ -225,7 +226,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             agendaPages.SaveableStateProvider("agenda") {
                 Agenda(db,today,Modifier.padding(inset).fillMaxSize(),
                     settings={settingsOrigin=page;page="Einstellungen"},
-                    coach={page="Coach"},
+                    coach={page=if(app.driveEnabled()) "Plan" else "Coach"},
                     add={date -> detailOrigin="Kalender";selected="";day=date.toString();page="Nachtragen"},
                     planned={detailOrigin="Kalender";details(it)},
                     recorded={detailOrigin="Kalender";selected="log:"+it.str("id");page="Training"})
@@ -250,7 +251,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             db.plan().goalLabel(today)?.let { Text(it,Modifier.weight(1f,false),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold) }
                         }
                         if(imported) Notice("Trainingsplan übernommen","Dein Tagesplan wurde aktualisiert.",MessageKind.Success)
-                        db["coachNotice"]?.let { notice ->
+                        if(!app.driveEnabled()) db["coachNotice"]?.let { notice ->
                             TextButton(onClick={page="Coach"}) { Text(notice.str("text")+" ›") }
                         }
                         val streak=db.returnKey(today)

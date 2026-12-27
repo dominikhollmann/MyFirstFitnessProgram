@@ -14,6 +14,10 @@ internal suspend fun TrainingApp.confirmChange(raw:String)=db.withTransaction {
     val data=journal.all().associate { it.key to JSONObject(it.data) }
     check(TrainingService.live.value==null && "active" !in data)
     val result=data.parseChange(raw,LocalDate.now())
+    saveChange(data,result)
+}
+
+internal suspend fun TrainingApp.saveChange(data:Data,result:PlanChange) {
     val plan=result.plan
     val current=data.plan()
     if(current.has("proposalId")) journal.save(Entry("version:"+current.revision(),current.toString()))
@@ -42,7 +46,7 @@ internal suspend fun TrainingApp.confirmChange(raw:String)=db.withTransaction {
             Note("$name · "+list.joinToString(" + ") { it.agendaDuration().ifBlank { "Termin" } })
         }
     }
-    if(!show) Primary("Coach öffnen",onClick=coach)
+    if(!show) DriveSection(app,db,coach)
     TextButton(onClick={show=!show}) { Text(if(show)"Vorschlag schließen" else "ChatGPT-Vorschlag prüfen  ›") }
     if(!show) return
     Block {

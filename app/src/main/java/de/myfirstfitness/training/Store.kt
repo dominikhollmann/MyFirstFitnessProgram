@@ -58,6 +58,19 @@ class TrainingApp : Application() {
     val data by lazy { journal.observe().map { it.associate { e -> e.key to JSONObject(e.data) } }
         .flowOn(Dispatchers.IO).stateIn(scope, SharingStarted.Eagerly, emptyMap()) }
 
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch(Dispatchers.IO) {
+            journal.observe().map { rows ->
+                rows.filter { it.key=="profile" || it.key=="plan" || it.key.startsWith("check:") ||
+                    it.key.startsWith("skip:") || it.key.startsWith("log:") || it.key.startsWith("exercise:") }
+                    .associate { it.key to it.data } to rows.any { it.key=="active" }
+            }.distinctUntilChanged().drop(1).collect { (_,active) ->
+                if(!active && driveEnabled()) queueDrive()
+            }
+        }
+    }
+
     fun put(key: String, value: JSONObject) {
         val record = Entry(key, value.toString())
         scope.launch { journal.save(record) }

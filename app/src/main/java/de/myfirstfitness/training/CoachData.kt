@@ -45,25 +45,25 @@ private fun JSONObject.publicSession()=fields(sessionFields)
 
 internal fun Data.messages()=filterKeys { it.startsWith("coachMsg:") }.values.sortedBy { it.optLong("stamp") }
 
-internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null):JSONObject {
+internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null,forDrive:Boolean=false):JSONObject {
     val start=today.minusDays(28).toString()
     val end=today.plusDays(42).toString()
     val history=logs()
     val done=history.map { it.str("planId") }.toSet()
-    val sessions=plan().items("sessions").filter { it.str("date") in start..end }.map {
+    val sessions=plan().items("sessions").filter { it.str("date") in start..end || (forDrive && it.str("date")>end) }.map {
         val id=it.str("id")
-        it.publicSession().put("status",when {
+        (if(forDrive) it.driveSession() else it.publicSession()).put("status",when {
             id in done -> "erfasst"
             containsKey("skip:$id") -> "ausgefallen"
             it.str("date")<today.toString() -> "ungeklärt"
             else -> "geplant"
         })
     }
-    val recent=history.filter { it.str("date")>=start }.take(60).map { log ->
+    val recent=history.filter { it.str("date")>=start }.take(if(forDrive) Int.MAX_VALUE else 60).map { log ->
         log.fields("date sport title planId elapsed meters fit effort knees nextKnee note pending")
             .put("heartRate",log.optJSONObject("heartRate")?.fields("avgBpm maxBpm measuredSeconds belowSeconds inTargetSeconds aboveSeconds"))
-            .put("status",status(log)).put("steps",JSONArray(log.steps().take(30).map {
-                it.fields("name actual actualMeters actualReps low high")
+            .put("status",status(log)).put("steps",JSONArray(log.steps().take(if(forDrive) 300 else 30).map {
+                it.fields("name actual actualMeters actualReps low high"+if(forDrive) " exercise" else "")
             }))
     }
     val older=history.filter { it.str("date")<start }.groupBy { it.str("sport") }.map { (sport,logs)->

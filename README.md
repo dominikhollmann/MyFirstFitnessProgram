@@ -17,13 +17,17 @@ Unter **Plan → Coach öffnen** lassen sich Training und Wochenplanung im Chat 
 
 Unter **Freies Training → Übungsbibliothek** nach Name, Bereich oder Ausrüstung suchen. Die Übung öffnen, Ziel anpassen und hinzufügen. Für mehrere Übungen kann die Pause eingestellt werden. Ein Tipp auf eine ausgewählte Übung mit × entfernt sie. Die Bibliothek zeigt die letzten tatsächlichen Leistungen. Der direkte Start einer Sportart bleibt möglich.
 
-**Plan → ChatGPT-Vorschlag prüfen** zeigt den aktuellen Planstand und auf Wunsch die IDs. Für einen Vorschlag die [Projektanweisungen](chatgpt-project/Projektanweisungen.md) und die [Formatbeschreibung](chatgpt-project/Datenformat.md) verwenden. Die [Beispiele](chatgpt-project/beispiele.json) sind synthetisch. Vor einem Test Datum und basis anpassen. Nur das JSON einfügen, die Vorschau prüfen und bestätigen. Die App verbindet sich in dieser Version nicht mit einem gemeinsamen Dateispeicher. Eine Datensicherung ist kein Planvorschlag.
+**Plan → ChatGPT-Vorschlag prüfen** zeigt den aktuellen Planstand und auf Wunsch die IDs. Für einen Vorschlag die [Projektanweisungen](chatgpt-project/Projektanweisungen.md) und die [Formatbeschreibung](chatgpt-project/Datenformat.md) verwenden. Die [Beispiele](chatgpt-project/beispiele.json) sind synthetisch. Vor einem Test Datum und basis anpassen. Nur das JSON einfügen, die Vorschau prüfen und bestätigen. Eine Datensicherung ist kein Planvorschlag.
 
 Mit Python 3 lässt sich der Aufbau optional lokal prüfen.
 
 ```sh
 python chatgpt-project/validate.py chatgpt-project/beispiele.json
 ```
+
+## Optionaler Google-Drive-Abgleich
+
+Unter **Plan → Google Drive verbinden** kann die App zwei private Dokumente mit dem ChatGPT-Projekt austauschen. Die Ausgabe enthält auch freie Notizen und den Knieverlauf. Geprüfte Änderungen aus dem Plandokument werden automatisch übernommen. Bei aktivem Drive-Abgleich pausiert der bisherige automatische API-Wochenrückblick. Voraussetzung ist ein eingerichteter Android-OAuth-Client. [Google einrichten, Datenumfang und Praxistest](docs/GOOGLE-DRIVE.md).
 
 ## Bluetooth-Pulssensor
 

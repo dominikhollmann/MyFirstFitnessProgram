@@ -1,0 +1,227 @@
+package de.myfirstfitness.training
+
+import android.content.Context
+import androidx.room.withTransaction
+import androidx.core.content.edit
+import androidx.work.*
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.*
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDate
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+
+internal val driveRequest get()=AuthorizationRequest.builder()
+    .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.file"))).build()
+internal val Context.drivePrefs get()=getSharedPreferences("planDrive",Context.MODE_PRIVATE)
+internal fun Context.driveEnabled()=drivePrefs.getBoolean("enabled",false)
+private const val WORK="training-drive"
+private val syncing=Mutex()
+internal fun Context.queueDrive() {
+    if(!driveEnabled()) return
+    val job=OneTimeWorkRequestBuilder<DriveWorker>().setConstraints(
+        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+    drivePrefs.edit {
+        putString("latest",job.id.toString())
+        putString("status","Wartet auf Verbindung")
+    }
+    WorkManager.getInstance(this).enqueueUniqueWork(WORK,ExistingWorkPolicy.APPEND_OR_REPLACE,job)
+}
+internal fun Context.stopDrive() {
+    drivePrefs.edit { putBoolean("enabled",false);putString("status","Abgleich aus") }
+    WorkManager.getInstance(this).cancelUniqueWork(WORK)
+}
+
+private fun JSONObject.safeFields(keys:String)=JSONObject().also { out ->
+    keys.split(" ").forEach { k ->
+        when(val v=opt(k)) {
+            is Boolean, is String, is Number -> out.put(k,v)
+        }
+    }
+}
+
+private fun JSONObject.driveStep()=safeFields("name sport seconds meters reps low high manual rest exercise description area cue")
+    .also { out -> for(k in listOf("equipment","tips","alternatives")) if(has(k)) out.put(k,JSONArray(words(k))) }
+
+internal fun JSONObject.driveSession()=safeFields("id title date sport time period until block after direct gapMinutes occasion route remind drink food")
+    .put("steps",JSONArray(steps().map { it.driveStep() }))
+
+internal fun Data.driveSummary(today:LocalDate,status:String):JSONObject {
+    val context=coachContext(today,forDrive=true)
+    context.remove("history")
+    val catalog=library().map { e ->
+        e.driveStep().put("leistungen",JSONArray(performances(e).take(12)))
+    }
+    return context.put("basis",plan().revision()).put("status",status)
+        .put("uebungen",JSONArray(catalog)).put("version",1)
+}
+internal fun documentText(doc:JSONObject):String {
+    val content=doc.getJSONObject("body").items("content")
+    return buildString {
+        for(item in content) {
+            if(item.has("sectionBreak")) continue
+            for(e in item.getJSONObject("paragraph").items("elements")) {
+                append(e.getJSONObject("textRun").getString("content"))
+            }
+        }
+    }.removeSuffix("\n")
+}
+internal fun replacement(doc:JSONObject,text:String):JSONObject {
+    val operations=JSONArray()
+    val end=doc.getJSONObject("body").items("content").last().getInt("endIndex")-1
+    if(end>1) operations.put(JSONObject().put("deleteContentRange",JSONObject().put("range",
+        JSONObject().put("startIndex",1).put("endIndex",end))))
+    operations.put(JSONObject().put("insertText",JSONObject().put("location",JSONObject().put("index",1)).put("text",text)))
+    return JSONObject().put("requests",operations).put("writeControl",JSONObject().put("requiredRevisionId",doc.getString("revisionId")))
+}
+
+internal fun privateDocument(meta:JSONObject)=meta.optBoolean("ownedByMe") && !meta.optBoolean("shared",true) &&
+    !meta.optBoolean("trashed",true) && meta.str("mimeType")=="application/vnd.google-apps.document"
+
+private class SyncProblem(message:String):Exception(message)
+private class Docs(private val token:String) {
+    fun checkPrivate(id:String) {
+        require(id.matches(Regex("[a-zA-Z0-9_-]+")))
+        val meta=call("/$id?fields=ownedByMe,shared,trashed,mimeType",drive=true)
+        if(!privateDocument(meta)) throw SyncProblem("Abgleich gestoppt · Beide Dokumente müssen privat und in deinem Besitz sein.")
+    }
+    fun call(path:String,body:JSONObject?=null,drive:Boolean=false):JSONObject {
+        val root=if(drive) "https://www.googleapis.com/drive/v3/files" else "https://docs.googleapis.com/v1/documents"
+        val conn=URL(root+path).openConnection() as HttpURLConnection
+        try {
+            conn.instanceFollowRedirects=false
+            conn.connectTimeout=15000
+            conn.readTimeout=25000
+            conn.setRequestProperty("Authorization","Bearer $token")
+            if(body!=null) {
+                conn.requestMethod="POST"
+                conn.doOutput=true
+                conn.setRequestProperty("Content-Type","application/json; charset=utf-8")
+                conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            val code=conn.responseCode
+            if(code==429 || code>=500) throw IOException()
+            if(code !in 200..299) throw SyncProblem("Google ($code) · Zugang, aktivierte APIs und Dokumente prüfen")
+            return JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        } finally { conn.disconnect() }
+    }
+}
+
+private suspend fun TrainingApp.snapshot()=journal.all().associate { it.key to JSONObject(it.data) }
+private fun String.digest()=MessageDigest.getInstance("SHA-256").digest(toByteArray()).joinToString("") { "%02x".format(it) }
+
+internal data class DriveDecision(val message:String,val change:PlanChange?=null,val receipt:JSONObject?=null)
+
+internal fun Data.evaluateDrive(raw:String,today:LocalDate):DriveDecision {
+    if("active" in this) return DriveDecision("Nach Trainingsende erneut prüfen")
+    if(raw.isBlank()) return DriveDecision("Bereit")
+    val hash=raw.digest()
+    if(get("driveReceipt")?.str("hash")==hash) {
+        return DriveDecision(if(get("driveReceipt")?.str("id")==plan().revision()) "Plan aktuell" else "Änderung bereits verarbeitet")
+    }
+    val change=try { parseChange(raw,today) }
+    catch(e:Exception) {
+        val reason=(e as? IllegalArgumentException)?.message?.takeUnless { it.startsWith("Failed requirement") }
+        return DriveDecision("Plan abgelehnt · "+(reason?.take(140) ?: "JSON, Felder, Datum und Ziele prüfen"))
+    }
+    val receipt=JSONObject().put("hash",hash).put("id",change.plan.revision())
+        .put("stamp",System.currentTimeMillis()).put("count",change.plan.items("sessions").size)
+    return DriveDecision("Plan übernommen",change,receipt)
+}
+
+internal suspend fun TrainingApp.receiveChange(raw:String):DriveDecision=db.withTransaction {
+    if(TrainingService.live.value!=null) return@withTransaction DriveDecision("Nach Trainingsende erneut prüfen")
+    val data=snapshot()
+    val decision=data.evaluateDrive(raw,LocalDate.now())
+    val change=decision.change ?: return@withTransaction decision
+    check(driveEnabled() && TrainingService.live.value==null)
+    saveChange(data,change)
+    journal.save(Entry("driveReceipt",requireNotNull(decision.receipt).toString()))
+    decision
+}
+
+internal fun Data.previousDrivePlan(today:LocalDate):JSONObject? {
+    val plan=plan()
+    if(get("driveReceipt")?.str("id")!=plan.revision() || "active" in this) return null
+    val previous=get("version:"+plan.str("basePlanId")) ?: if(plan.str("basePlanId")=="initial")
+        JSONObject().put("schemaVersion",1).put("sessions",JSONArray()) else return null
+    val locked=logs().map { it.str("planId") }.toSet()
+    fun protected(p:JSONObject)=p.items("sessions").filter {
+        it.str("date")<today.toString() || it.str("id") in locked || containsKey("skip:"+it.str("id"))
+    }.associate { it.str("id") to it.toString() }
+    if(protected(previous)!=protected(plan)) return null
+    return previous.copyJson().put("proposalId",java.util.UUID.randomUUID().toString()).put("basePlanId",plan.revision())
+}
+
+internal suspend fun TrainingApp.undoDrive():Boolean=db.withTransaction {
+    if(TrainingService.live.value!=null) return@withTransaction false
+    val restored=snapshot().previousDrivePlan(LocalDate.now()) ?: return@withTransaction false
+    journal.save(Entry("version:"+restored.revision(),restored.toString()))
+    journal.save(Entry("plan",restored.toString()))
+    true
+}
+
+class DriveWorker(private val ctx:Context,params:WorkerParameters):CoroutineWorker(ctx,params) {
+    override suspend fun doWork():Result=withContext(Dispatchers.IO) {
+        syncing.withLock {
+            val app=ctx.training()
+            val prefs=ctx.drivePrefs
+            fun status(message:String) {
+                if(ctx.driveEnabled()) prefs.edit { putString("status",message) }
+            }
+            if(!ctx.driveEnabled() || prefs.getString("latest",null)!=id.toString()) return@withLock Result.success()
+            try {
+                status("Abgleich läuft …")
+                val auth=Tasks.await(Identity.getAuthorizationClient(ctx).authorize(driveRequest),30,TimeUnit.SECONDS)
+                val docs=Docs(auth.accessToken ?: throw SyncProblem("Bitte Google-Zugang erneut bestätigen"))
+                fun document(key:String,title:String):String {
+                    prefs.getString(key,null)?.let { return it }
+                    check(ctx.driveEnabled())
+                    val id=docs.call("",JSONObject().put("title","My TrAIner · $title")).getString("documentId")
+                    check(prefs.edit().putString(key,id).commit())
+                    return id
+                }
+                val input=document("input","Trainingsplan")
+                val output=document("output","Trainingsdaten")
+                docs.checkPrivate(input)
+                docs.checkPrivate(output)
+                val source=docs.call("/$input?suggestionsViewMode=PREVIEW_WITHOUT_SUGGESTIONS")
+                val raw=try { documentText(source).trim() } catch(_:JSONException) { "Ungültiges Dokumentformat" }
+                ensureActive()
+                check(ctx.driveEnabled())
+                val result=app.receiveChange(raw)
+                val message=result.message
+                if(result.change!=null) {
+                    val snapshot=app.snapshot()
+                    schedule(ctx,snapshot.plan(),snapshot["reminders"] ?: JSONObject())
+                }
+                val text=app.snapshot().driveSummary(LocalDate.now(),message).toString()
+                if(text.length>=950000) throw SyncProblem("Trainingsdaten zu groß für ein Dokument")
+                val target=docs.call("/$output")
+                docs.checkPrivate(output)
+                ensureActive()
+                check(ctx.driveEnabled())
+                if(documentText(target)!=text) docs.call("/$output:batchUpdate",replacement(target,text))
+                if(ctx.driveEnabled()) prefs.edit { putLong("last",System.currentTimeMillis()) }
+                status(message)
+                Result.success()
+            } catch(e:CancellationException) { throw e }
+            catch(_:IOException) {
+                status("Verbindung unterbrochen · neuer Versuch folgt")
+                if(prefs.getString("latest",null)==id.toString()) Result.retry() else Result.success()
+            } catch(e:Exception) {
+                status(if(e is SyncProblem) e.message!!
+                    else "Abgleich fehlgeschlagen · Google-Zugang und Dokumentformat prüfen")
+                Result.success() // A permanent error must not cancel newer requests in the queue.
+            }
+        }
+    }
+}
