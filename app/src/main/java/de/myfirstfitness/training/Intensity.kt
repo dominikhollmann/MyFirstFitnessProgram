@@ -65,7 +65,7 @@ internal class SpeedGuide {
     private val samples=ArrayDeque<Pair<Long,Double>>()
     private var since=0L
     private var direction=0
-    fun accept(step:JSONObject,ms:Long,speed:Double):Pair<Double?,String?> {
+    fun accept(step:JSONObject?,ms:Long,speed:Double):Pair<Double?,String?> {
         if(!speed.isFinite() || speed<0 || samples.lastOrNull()?.let { ms<=it.first }==true) return null to null
         if(samples.isNotEmpty() && ms-samples.last().first>5000) {
             samples.clear()
@@ -75,6 +75,7 @@ internal class SpeedGuide {
         while(ms-samples.first().first>10000) samples.removeFirst()
         if(ms-samples.first().first<5000) return null to null
         val avg=samples.map { it.second }.average()
+        if(step==null || !step.has("minMps")) return avg to null
         val band=when {
             avg<step.getDouble("minMps") -> -1
             avg>step.getDouble("maxMps") -> 1

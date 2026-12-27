@@ -29,7 +29,6 @@ import java.util.Locale
     val ctx=LocalContext.current
     fun cmd(name:String, v:String?=null) = TrainingService.send(ctx,name,v)
     var confirm by remember { mutableStateOf(false) }
-    var discard by remember { mutableStateOf(false) }
     var choose by remember(s.optInt("index")) { mutableStateOf(false) }
     val x=s.currentStep()
     val paused=s.optBoolean("paused")
@@ -118,18 +117,27 @@ import java.util.Locale
             }
         }
     }
-    if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Training abschließen?")},
+    if(confirm) FinishTraining(s) { confirm=false }
+}
+
+@Composable internal fun FinishTraining(s:JSONObject,dismiss:()->Unit) {
+    val context=LocalContext.current
+    var discard by remember { mutableStateOf(false) }
+    if(discard) {
+        RemovalDialog(true,dismiss) { dismiss();TrainingService.send(context,"discard") }
+        return
+    }
+    AlertDialog(onDismissRequest=dismiss,title={Text("Training abschließen?")},
         text={Text("Deine Aufzeichnung umfasst "+clock(s.optLong("elapsed"))+" min.")},
         confirmButton={
             Column {
-                Primary("Speichern") {confirm=false;cmd("end")}
-                TextButton(onClick={confirm=false;discard=true},modifier=Modifier.fillMaxWidth()) {
+                Primary("Speichern") {dismiss();TrainingService.send(context,"end")}
+                TextButton(onClick={discard=true},modifier=Modifier.fillMaxWidth()) {
                     Text("Training verwerfen",color=MaterialTheme.colorScheme.error)
                 }
-                TextButton(onClick={confirm=false},modifier=Modifier.fillMaxWidth()) {Text("Zurück")}
+                TextButton(onClick=dismiss,modifier=Modifier.fillMaxWidth()) {Text("Zurück")}
             }
         })
-    if(discard) RemovalDialog(true,{discard=false}) { discard=false;cmd("discard") }
 }
 
 internal fun standardGuide(name:String):String = when(name) {

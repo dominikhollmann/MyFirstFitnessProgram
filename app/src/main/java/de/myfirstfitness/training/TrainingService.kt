@@ -211,8 +211,17 @@ class TrainingService : Service(), LocationListener {
     private fun tick(s: JSONObject) {
         val sec = (SystemClock.elapsedRealtime()-anchor)/1000
         if(sec <= s.optLong("elapsed")) return
-        signal.check(SystemClock.elapsedRealtime())?.let(::say)
+        signal.check(SystemClock.elapsedRealtime())?.let {
+            s.remove("pulseBpm")
+            s.put("pulseState",it)
+            alerts.reset()
+            say(it)
+        }
         if(s.has("liveSpeed") && SystemClock.elapsedRealtime()-speedTime>5000) resetSpeed(s)
+        if(s.optBoolean("gps") && SystemClock.elapsedRealtimeNanos()-fixNanos>10_000_000_000L) {
+            s.put("gps",false)
+            previous=null
+        }
         s.put("elapsed",sec)
         val x = s.currentStep()
         val meters = s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0)
@@ -335,6 +344,7 @@ class TrainingService : Service(), LocationListener {
                 }
                 s.remove("pulseBpm")
                 s.remove("pulseState")
+                resetSpeed(s)
                 val endMs=if(s.optBoolean("paused")) s.optLong("elapsed")*1000 else SystemClock.elapsedRealtime()-anchor
                 if(x!=null) x.put("actual",s.phaseTime()).put("actualMeters",s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0))
                 s.put("ended",System.currentTimeMillis())
@@ -394,7 +404,7 @@ class TrainingService : Service(), LocationListener {
         lastPoint=training().scope.launch { before?.join(); training().journal.track(point) }
         if(!valid) return
         val old=previous
-        if(step?.has("minMps")==true) {
+        if(step?.has("minMps")==true || s.enduranceSport(step)!=null) {
             val ms=p.elapsedRealtimeNanos/1000000
             val speed=point.speed?.toDouble() ?: old?.let {
                 val dt=(p.elapsedRealtimeNanos-it.elapsedRealtimeNanos)/1e9
@@ -419,6 +429,7 @@ class TrainingService : Service(), LocationListener {
                 FixAction.HOLD -> Unit
             }
         }
+        fixNanos=p.elapsedRealtimeNanos
         s.put("gps",true)
     }
 

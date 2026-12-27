@@ -5,7 +5,7 @@ import java.time.Duration
 import java.time.LocalTime
 import kotlin.math.roundToLong
 
-private fun duration(total:Long,hours:Boolean=true) = buildList {
+internal fun duration(total:Long,hours:Boolean=true) = buildList {
     if(hours && total>=3600) add((total/3600).toString()+" h")
     val minutes=if(hours) total/60%60 else total/60
     if(minutes>0) add("$minutes min")
