@@ -122,12 +122,12 @@ class TrainingService : Service(), LocationListener {
         val x = s.currentStep()
         if(x==null) { say(s.title()); return }
         val target=if(x.has("low")) ". Zielpuls ${x.getInt("low")} bis ${x.getInt("high")}" else ""
-        say(x.str("name") + ". " + when {
+        say((x.str("cue").takeIf { it.isNotBlank() && !x.has("resumeReps") } ?: (x.str("name") + ". " + when {
             x.has("seconds") -> (x.getLong("seconds")-s.phaseTime()).coerceAtLeast(0).toString()+" Sekunden"
             x.has("meters") -> (x.getLong("meters")-s.optDouble("meters",0.0)+s.optDouble("startMeters",0.0)).toLong().coerceAtLeast(0).toString()+" Meter"
             x.has("resumeReps") -> x.str("resumeReps")+" Wiederholungen"
             else -> stepLabel(x)
-        } + target)
+        })) + target)
     }
 
     private fun notice(s: JSONObject): Notification {
@@ -161,7 +161,7 @@ class TrainingService : Service(), LocationListener {
         anchor = SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
         val gps = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED &&
             location.isProviderEnabled(LocationManager.GPS_PROVIDER) &&
-            (s.str("sport") in listOf("Radfahren","Laufen","Wandern") || s.steps().any { it.str("sport") in listOf("Radfahren","Laufen") })
+            (s.str("sport") in listOf("Radfahren","Laufen","Wandern") || s.steps().any { it.has("meters") || it.str("sport") in listOf("Radfahren","Laufen") })
         val type = if(gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else if(Build.VERSION.SDK_INT>=34)
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         val connectedType=if(usePulse) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
@@ -295,7 +295,14 @@ class TrainingService : Service(), LocationListener {
                 if(!s.optBoolean("paused")) announce(s)
             }
             "swap" -> if(x!=null) {
-                x.put("name",i.getStringExtra("value"))
+                val e=JSONObject(i.getStringExtra("value")!!)
+                if(x.kind()==e.kind()) {
+                    for(k in listOf("name","exercise","description","tips","equipment","alternatives","area","cue")) {
+                        x.remove(k)
+                        if(e.has(k) && k!="cue") x.put(k,e.get(k))
+                    }
+                    if(!s.optBoolean("paused")) announce(s)
+                }
             }
             "adjust" -> s.steps().take(s.optInt("index")).lastOrNull { it.has("actualReps") }?.let {
                 it.put("actualReps",(it.optInt("actualReps")+i.getStringExtra("value")!!.toInt()).coerceAtLeast(0))

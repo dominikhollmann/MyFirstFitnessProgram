@@ -32,7 +32,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val navigation = listOf("Heute","Kalender","Coach","Statistik")
+private val navigation = listOf("Heute","Kalender","Plan","Statistik")
 private val symbols = listOf(Icons.Rounded.DirectionsBike, Icons.Rounded.DirectionsRun,
     Icons.Rounded.Pool, Icons.Rounded.FitnessCenter, Icons.Rounded.SwapHoriz,
     Icons.Rounded.Landscape, Icons.Rounded.Hiking, Icons.Rounded.Sports)
@@ -154,7 +154,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         pending=s
         val requested=mutableListOf<String>()
         if(android.os.Build.VERSION.SDK_INT>=33) requested.add(android.Manifest.permission.POST_NOTIFICATIONS)
-        if(s.str("sport") in listOf("Laufen","Radfahren","Wandern") || s.steps().any { it.str("sport") in listOf("Laufen","Radfahren") }) {
+        if(s.str("sport") in listOf("Laufen","Radfahren","Wandern") || s.steps().any { it.has("meters") || it.str("sport") in listOf("Laufen","Radfahren") }) {
             requested.add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             requested.add(android.Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -197,6 +197,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     LaunchedEffect(review) { scheduleReview(ctx,review) }
     val active=live
     val backPage=when(page) {
+        "Coach" -> "Plan"
+        "Bibliothek" -> "Frei"
         "Erinnerungen","Pulse","Backup" -> "Einstellungen"
         "Einstellungen" -> settingsOrigin
         "Training","Einheit","Nachtragen" -> detailOrigin
@@ -214,7 +216,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
                 NavigationBarItem(selected=page==name,onClick={detailOrigin="Heute";page=name;day=today.toString()},
-                    icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.Forum,Icons.Rounded.BarChart)[index],null)},
+                    icon={Icon(listOf(Icons.Rounded.Home,Icons.Rounded.DateRange,Icons.Rounded.List,Icons.Rounded.BarChart)[index],null)},
                     label={Text(name)})
             }
         }
@@ -233,7 +235,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             Column(Modifier.padding(inset).fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(active!=null) {
-                    Active(active)
+                    Active(active,db)
                     return@Column
                 }
                 if(page in navigation) BrandHeader { settingsOrigin=page; page="Einstellungen" }
@@ -306,7 +308,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         liveSports.forEach { sport ->
                             SportRow(sport,sport,"") { begin(JSONObject().put("sport",sport)) }
                         }
+                        TextButton(onClick={page="Bibliothek"}) { Text("Übungsbibliothek  ›") }
                     }
+                    "Bibliothek" -> LibraryScreen(db) { begin(it) }
                     "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { s ->
                         PageTitle(s.title())
                         Note(s.dayLabel()+" · "+s.slot()+" · "+s.str("sport"))
@@ -314,6 +318,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         if(s.hasSwim()) Note("Ohne Live-Aufzeichnung · "+s.targetLabel())
                         if(s.steps().isNotEmpty()) Block { s.steps().forEach { x ->
                             Text(x.str("name")+" · "+stepLabel(x))
+                            Guide(x)
                             if(!s.hasSwim() && x.has("low")) Note("Zielpuls "+x.str("low")+"–"+x.str("high"))
                         } }
                         if(s.hasSwim()) {
@@ -325,6 +330,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
                         }
                     }
+                    "Plan" -> LocalPlan(app,db,{page="Coach"}) {imported=true;page="Heute"}
                     "Coach" -> CoachScreen(db,app,scroll,question,{question=it},{page="Morgenbericht"}) {imported=true;page="Heute"}
                     "Einstellungen" -> Settings(mode,selectMode) { page=it }
                     "Erinnerungen" -> ReminderOptions(app,db)

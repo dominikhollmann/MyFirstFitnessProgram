@@ -35,6 +35,7 @@ internal fun JSONObject.agendaDuration():String {
     for(step in steps) {
         total+=when {
             step.has("seconds") -> step.getDouble("seconds")
+            step.has("manual") -> return displayTarget()
             step.has("reps") -> step.getDouble("reps")*3
             else -> {
                 val speed=step.optDouble("speedMps").takeIf { it.isFinite() && it>0 }

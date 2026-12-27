@@ -69,7 +69,8 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
         for (x in s.steps()) {
             require(x.str("name").isNotBlank() && x.str("name").length <= 100)
             require(x.optString("sport", s.str("sport")) in sports)
-            require(listOf("seconds", "reps", "meters").count { x.has(it) } == 1) { "Genau ein Abschnittsziel angeben" }
+            require(listOf("seconds", "reps", "meters", "manual").count { x.has(it) } == 1) { "Genau ein Abschnittsziel angeben" }
+            if(x.has("manual")) require(x.get("manual")==true)
             x.limit("seconds", 1, 86400)
             x.limit("meters", 1, 500000)
             x.limit("reps", 1, 1000)
@@ -88,6 +89,7 @@ fun stepLabel(x: JSONObject): String = when {
     x.has("reps") -> x.str("reps") + " Wiederholungen"
     x.has("meters") -> distanceLabel(x.getLong("meters"))
     x.has("seconds") -> clock(x.getLong("seconds")) + " min"
+    x.optBoolean("manual") -> "Manuell bestätigen"
     else -> "Offen"
 }
 

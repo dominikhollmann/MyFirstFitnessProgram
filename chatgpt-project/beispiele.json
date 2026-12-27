@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "basis": "initial",
+  "neu": [
+    {
+      "sport": "Krafttraining",
+      "titel": "Stabilität",
+      "datum": "2027-01-05",
+      "abschnitte": [
+        {
+          "runden": 2,
+          "abschnitte": [
+            {
+              "aufgabe": "Dead Bug",
+              "wiederholungen": 8,
+              "bereich": "Rumpf",
+              "beschreibung": "In Rückenlage Arm und gegenüberliegendes Bein langsam absenken und zurückführen. Seiten wechseln.",
+              "hinweise": [
+                "Ruhig weiteratmen"
+              ],
+              "ausruestung": [
+                "Matte"
+              ],
+              "ansage": "Dead Bug. Acht Wiederholungen im Wechsel.",
+              "alternativen": [
+                "Sit-ups"
+              ]
+            },
+            {
+              "aufgabe": "Pause",
+              "pause": true,
+              "sekunden": 30
+            },
+            {
+              "aufgabe": "Plank",
+              "sekunden": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sport": "Sonstiges",
+      "titel": "Mobilität",
+      "datum": "2027-01-06",
+      "abschnitte": [
+        {
+          "aufgabe": "Schulterkreisen",
+          "sekunden": 30,
+          "beschreibung": "Die Schultern langsam nach hinten kreisen lassen."
+        }
+      ]
+    },
+    {
+      "sport": "Schwimmen",
+      "titel": "Vereinstraining",
+      "datum": "2027-01-07",
+      "zeit": "19:00",
+      "bis": "20:00",
+      "anlass": "Vereinstraining",
+      "abschnitte": []
+    },
+    {
+      "sport": "Radfahren",
+      "titel": "Koppeltraining",
+      "datum": "2027-01-08",
+      "abschnitte": [
+        {
+          "aufgabe": "Einrollen",
+          "minuten": 10
+        },
+        {
+          "aufgabe": "Wechsel",
+          "sport": "Wechsel",
+          "manuell": true
+        },
+        {
+          "aufgabe": "Locker laufen",
+          "sport": "Laufen",
+          "meter": 500
+        }
+      ]
+    },
+    {
+      "sport": "Wandern",
+      "titel": "Runde",
+      "datum": "2027-01-09",
+      "route": "Hin und zurück",
+      "abschnitte": [
+        {
+          "aufgabe": "Gehen",
+          "minuten": 40
+        }
+      ]
+    },
+    {
+      "sport": "Bouldern",
+      "titel": "Technik",
+      "datum": "2027-01-10",
+      "abschnitte": [
+        {
+          "aufgabe": "Route",
+          "manuell": true
+        }
+      ]
+    },
+    {
+      "sport": "Laufen",
+      "titel": "Einlaufen",
+      "datum": "2027-01-11",
+      "ref": "lauf",
+      "abschnitte": [
+        {
+          "aufgabe": "Locker",
+          "minuten": 10,
+          "puls": [
+            110,
+            135
+          ]
+        }
+      ]
+    },
+    {
+      "sport": "Krafttraining",
+      "titel": "Rumpf",
+      "datum": "2027-01-11",
+      "nach": "lauf",
+      "direkt": true,
+      "abschnitte": [
+        {
+          "aufgabe": "Sit-ups",
+          "wiederholungen": 6
+        }
+      ]
+    },
+    {
+      "sport": "Schwimmen",
+      "titel": "Technik",
+      "datum": "2027-01-12",
+      "abschnitte": [
+        {
+          "aufgabe": "Locker",
+          "meter": 100
+        }
+      ]
+    }
+  ]
+}

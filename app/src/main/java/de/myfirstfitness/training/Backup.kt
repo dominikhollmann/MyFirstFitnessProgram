@@ -44,6 +44,7 @@ private fun validateRecord(key:String, raw:String) {
         key.startsWith("check:") || key.startsWith("return:") -> LocalDate.parse(key.substringAfter(':'))
         key.startsWith("skip:") -> require(key=="skip:"+obj.getString("id"))
         key.startsWith("coachMsg:") -> obj.getString("message")
+        key.startsWith("exercise:") -> require(key=="exercise:"+obj.getString("exercise") && obj.str("name").isNotBlank() && obj.kind()!=null)
         key=="profile" || key=="coachNotice" -> Unit
         else -> error("Unbekannter Datensatz")
     }

@@ -239,6 +239,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         }
         val packing=buildSet {
             for(s in sessions) {
+                s.steps().forEach { addAll(it.words("equipment")) }
                 if(s.has("food")) add("Verpflegung")
                 if(s.has("drink")) add("Trinkflasche")
                 (s.steps().map { it.str("sport") }+s.str("sport")).forEach {
