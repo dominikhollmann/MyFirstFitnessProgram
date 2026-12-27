@@ -202,9 +202,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             }
         }
     }) { inset ->
-        if(active!=null && active.useEnduranceDisplay()) {
+        if(active!=null && (active.useEnduranceDisplay() || active.strengthStep()!=null)) {
             key(active.str("id")) {
-                EnduranceScreen(active,Modifier.padding(inset).fillMaxSize())
+                WorkoutScreen(active,db,Modifier.padding(inset).fillMaxSize())
             }
         } else if(page=="Kalender" && active==null) {
             agendaPages.SaveableStateProvider("agenda") {
