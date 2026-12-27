@@ -175,7 +175,7 @@ internal suspend fun readBackup(input:InputStream, save:suspend (Entry)->Unit={}
     return BackupInfo(created,keys.count { it.startsWith("log:") },points,checksum.toList(),pulses)
 }
 
-private suspend fun TrainingApp.ensureIdle() {
+internal suspend fun TrainingApp.ensureIdle() {
     check(TrainingService.live.value==null && journal.get("active")==null)
 }
 
