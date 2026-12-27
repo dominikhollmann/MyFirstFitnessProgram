@@ -23,10 +23,12 @@ Unter **Freies Training → Übungsbibliothek** nach Name, Bereich oder Ausrüst
 
 **Plan → ChatGPT-Vorschlag prüfen** zeigt den aktuellen Planstand und auf Wunsch die IDs. Für einen Vorschlag die [Projektanweisungen](chatgpt-project/Projektanweisungen.md) und die [Formatbeschreibung](chatgpt-project/Datenformat.md) verwenden. Die [Beispiele](chatgpt-project/beispiele.json) sind synthetisch. Vor einem Test Datum und basis anpassen. Nur das JSON einfügen, die Vorschau prüfen und bestätigen. Eine Datensicherung ist kein Planvorschlag.
 
-Mit Python 3 lässt sich der Aufbau optional lokal prüfen.
+ChatGPT prüft vor dem Schreiben den Vorschlag mit Python 3 und der Standardbibliothek. Verwende für die lokale Prüfung nur temporäre Dateien außerhalb des Repositorys. Die Trainingsdaten stammen aus dem gleichnamigen Drive-Dokument. Die Prüfung verändert keine Dateien.
 
 ```sh
-python chatgpt-project/validate.py chatgpt-project/beispiele.json
+python chatgpt-project/validate.py aenderungen.json --daten trainingsdaten.json
+python chatgpt-project/validate.py chatgpt-project/beispiele.json --nur-format
+python -B -m unittest discover -s chatgpt-project
 ```
 
 ## Optionaler Google-Drive-Abgleich
