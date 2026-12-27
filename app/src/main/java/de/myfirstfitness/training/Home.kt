@@ -274,7 +274,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             HomeAction(Icons.Rounded.Add,"Einheit nachtragen") { day=today.toString();selected="";page="Nachtragen" }
                             HomeAction(Icons.Rounded.FitnessCenter,"Übungsbibliothek") { page="Bibliothek" }
                         }
-                        WeekSummary(db,today)
                     }
                     "Frei" -> {
                         PageTitle("Freies Training")
@@ -357,18 +356,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         val result=db.dayResult(s)
         SportRow(s.str("sport"),s.title(),result.label,mark=result.mark,bars=s.bars()) {
             log("log:"+s.str("id"))
-        }
-    }
-}
-
-@Composable internal fun WeekSummary(db:Data,today:LocalDate) {
-    val monday=today.with(DayOfWeek.MONDAY)
-    val week=db.plan().items("sessions").filter { it.str("date") in monday.toString()..monday.plusDays(6).toString() }
-    Block {
-        Head("Diese Woche")
-        Text("${week.count { db.forSession(it.str("id"))!=null }} von ${week.size} Einheiten erfasst")
-        week.sortedBy { it.str("date") }.groupBy { it.bars().joinToString(" → ") }.forEach { (name,list) ->
-            Note("$name · "+list.joinToString(" + ") { it.agendaDuration().ifBlank { "Termin" } })
         }
     }
 }

@@ -55,7 +55,7 @@ internal class AgendaIndex(db:Data) {
     val picker=LocalBrand.current.picker
     val visible=dates.getOrNull(state.firstVisibleItemIndex) ?: today
     fun jump(date:LocalDate) { target=date.toString();jumping=true }
-    Column(modifier.padding(horizontal=16.dp)) {
+    Column(modifier.padding(start=16.dp,top=16.dp,end=16.dp)) {
         BrandHeader(settings)
         Row(verticalAlignment=Alignment.CenterVertically) {
             Surface(onClick={

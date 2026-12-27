@@ -1,6 +1,6 @@
 # Training planen
 
-Unter **Heute** findest du deinen Tagesplan, die Übungsbibliothek und die Übersicht **Diese Woche**. Der Kalender zeigt alle Termine und Aufzeichnungen. Freies Training und die Bibliothek funktionieren offline.
+Unter **Heute** findest du deinen Tagesplan und die Übungsbibliothek. Der Kalender zeigt alle Termine und Aufzeichnungen. Freies Training und die Bibliothek funktionieren offline.
 
 1. Unter **Einstellungen → Google Drive** den [Abgleich einrichten](GOOGLE-DRIVE.md).
 2. Im ChatGPT-Projekt die [Projektanweisungen](../chatgpt-project/Projektanweisungen.md) hinterlegen und Ziele, Einschränkungen, verfügbare Zeit und Ausrüstung besprechen.
