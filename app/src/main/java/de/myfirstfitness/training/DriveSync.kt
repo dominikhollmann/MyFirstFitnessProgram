@@ -49,8 +49,7 @@ internal fun JSONObject.safeFields(keys:String)=JSONObject().also { out ->
 }
 
 internal fun Data.driveSummary(today:LocalDate,status:String):JSONObject {
-    val context=coachContext(today,forDrive=true)
-    context.remove("history")
+    val context=trainingContext(today)
     val catalog=library().map { e ->
         e.definition().put("leistungen",JSONArray(performances(e).take(12)))
     }
@@ -133,6 +132,15 @@ internal fun Data.evaluateDrive(raw:String,today:LocalDate):DriveDecision {
         JSONObject().put("key",key).put("previous",get(key))
     }))
     return DriveDecision("Plan übernommen",change,receipt)
+}
+
+internal suspend fun TrainingApp.saveChange(data:Data,result:PlanChange) {
+    val plan=result.plan
+    val current=data.plan()
+    if(current.has("proposalId")) journal.save(Entry("version:"+current.revision(),current.toString()))
+    for(e in result.library) journal.save(Entry("exercise:"+e.str("exercise"),e.toString()))
+    journal.save(Entry("version:"+plan.revision(),plan.toString()))
+    journal.save(Entry("plan",plan.toString()))
 }
 
 internal suspend fun TrainingApp.receiveChange(raw:String):DriveDecision=db.withTransaction {

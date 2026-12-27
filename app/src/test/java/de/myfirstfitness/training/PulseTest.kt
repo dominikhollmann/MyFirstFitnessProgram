@@ -57,11 +57,11 @@ class PulseTest {
         assertFalse(pulseSummary(listOf(sample(0).copy(low=0,high=0)),1000)!!.has("inTargetSeconds"))
     }
 
-    @Test fun coachOnlyReceivesSummary() {
+    @Test fun driveOnlyReceivesSummary() {
         val day=LocalDate.of(2028,2,29)
         val log=newLog(JSONObject().put("sport","Laufen"),day)
             .put("heartRate",pulseSummary(listOf(sample(0)),1000)!!.put("raw","secret"))
-        val context=mapOf("log:x" to log).coachContext(day)
+        val context=mapOf("log:x" to log).trainingContext(day)
         assertEquals(145,context.items("activities").single().getJSONObject("heartRate").getInt("avgBpm"))
         assertFalse(context.toString().contains("secret"))
     }

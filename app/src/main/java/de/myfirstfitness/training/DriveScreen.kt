@@ -14,7 +14,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
-@Composable internal fun DriveSection(app:TrainingApp,db:Data,legacy:()->Unit) {
+@Composable internal fun DriveSection(app:TrainingApp,db:Data) {
     val context=androidx.compose.ui.platform.LocalContext.current
     val prefs=app.drivePrefs
     var state by remember { mutableStateOf<Map<String,*>>(prefs.all) }
@@ -53,8 +53,8 @@ import kotlinx.coroutines.launch
             .onFailure { notice="Link konnte nicht geöffnet werden." }
     }
     val enabled=state["enabled"]==true
+    PageTitle("Google Drive")
     Block {
-        Head("ChatGPT und Google Drive")
         if(enabled) {
             val status=state["status"]?.toString().orEmpty()
             if(status.startsWith("Plan abgelehnt") || status.contains("fehlgeschlagen") || status.contains("gestoppt")) Notice("Abgleich prüfen",status)
@@ -68,14 +68,12 @@ import kotlinx.coroutines.launch
                 }
             }
             TextButton(onClick={authorize()}) { Text("Zugang erneuern") }
-            Note("Beim Ausschalten wird der bisherige Coach mit deinen gespeicherten Einstellungen wieder verfügbar. Automatische Wochenrückblicke können API-Kosten verursachen.")
-            TextButton(onClick={app.stopDrive();scheduleReview(app,db["coachSettings"]?.str("time").orEmpty());notice="Dokumente bleiben in Drive."}) { Text("Abgleich ausschalten") }
+            TextButton(onClick={app.stopDrive();notice="Dokumente bleiben in Drive."}) { Text("Abgleich ausschalten") }
         } else {
-            Note("Optional · Benötigt die Google-Einrichtung für My TrAIner. Synchronisiert Profil, Plan, Übungen, Trainingswerte, freie Notizen und Knieverlauf mit zwei privaten Google-Dokumenten. Keine GPS-Daten oder einzelnen Pulsmessungen.")
-            Note("Änderungen am Plandokument werden automatisch übernommen. Gib niemandem Schreibzugriff. Der automatische API-Wochenrückblick pausiert bei aktivem Abgleich.")
+            Note("Optional · Benötigt die Google-Einrichtung für My TrAIner. Synchronisiert Ziele, Plan, Übungen, Trainingswerte, freie Notizen und Knieverlauf mit zwei privaten Google-Dokumenten. Keine GPS-Daten oder einzelnen Pulsmessungen.")
+            Note("Änderungen am Plandokument werden automatisch übernommen. Gib niemandem Schreibzugriff.")
             TextButton(onClick={open("https://github.com/dominikhollmann/MyFirstFitnessProgram/blob/main/docs/GOOGLE-DRIVE.md")}) { Text("Einrichtung und Datenschutz  ↗") }
-            OutlinedButton(onClick={authorize()}) { Text("Google Drive verbinden") }
-            Primary("Coach öffnen",onClick=legacy)
+            Primary("Google Drive verbinden") { authorize() }
         }
         if(notice.isNotEmpty()) Note(notice)
     }
@@ -87,13 +85,8 @@ import kotlinx.coroutines.launch
                 TextButton(onClick={confirm=true}) { Text("Vorherigen Plan wiederherstellen") }
         }
     }
-    if(enabled) {
-        var profile by remember { mutableStateOf(false) }
-        TextButton(onClick={profile=!profile}) { Text("Sportprofil bearbeiten") }
-        if(profile) ProfileEditor(db,app)
-    }
     if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Letzte Planänderung zurücknehmen?")},
-        text={Text("Aufzeichnungen und Übungsbibliothek bleiben erhalten.")},
+        text={Text("Auch die zugehörigen Änderungen der Übungsbibliothek werden zurückgenommen. Aufzeichnungen bleiben erhalten.")},
         confirmButton={TextButton(onClick={
             confirm=false
             scope.launch { notice=if(app.undoDrive()) "Vorheriger Plan wiederhergestellt." else "Nicht möglich. Laufende und abgeschlossene Einheiten bleiben geschützt." }

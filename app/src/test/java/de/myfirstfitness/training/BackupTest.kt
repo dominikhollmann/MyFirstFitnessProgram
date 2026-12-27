@@ -61,7 +61,7 @@ class BackupTest {
         assertEquals(preview(bytes),info)
         assertEquals(1,info.trainings)
         assertEquals(points,restored)
-        assertEquals(entries+Entry("appearance","{\"mode\":\"DARK\"}"),rows)
+        assertEquals(entries.filterNot { it.key=="profile" || it.key.startsWith("coach") }+Entry("appearance","{\"mode\":\"DARK\"}"),rows)
     }
 
     @Test fun rejectsLegacyUnknownVersionDamageAndTruncation() {
@@ -71,7 +71,7 @@ class BackupTest {
         for(bytes in listOf("{}".toByteArray(),newer,damaged,good.copyOf(good.size-1),good+0.toByte())) {
             assertThrows(Exception::class.java) { preview(bytes) }
         }
-        assertNotEquals(preview(good),preview(encode(entries+Entry("coachNotice","{}"))))
+        assertNotEquals(preview(good),preview(encode(entries+Entry("check:2027-01-01","{}"))))
     }
 
     @Test fun rejectsUnexpectedEntriesAndInvalidRecords() {

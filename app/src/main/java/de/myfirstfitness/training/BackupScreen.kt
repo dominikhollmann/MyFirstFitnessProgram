@@ -19,8 +19,7 @@ import java.time.format.DateTimeFormatter
     var busy by remember { mutableStateOf("") }
     var success by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
-    val coachBusy by app.coach.busy.collectAsState()
-    val available="active" !in db && !coachBusy && busy.isEmpty()
+    val available="active" !in db && busy.isEmpty()
     fun perform(label:String,failure:String,block:suspend ()->String) {
         if(busy.isNotEmpty()) return
         busy=label
@@ -57,7 +56,6 @@ import java.time.format.DateTimeFormatter
     if(success.isNotEmpty()) Notice(success,"",MessageKind.Success)
     if(error.isNotEmpty()) Notice("Vorgang fehlgeschlagen",error)
     if("active" in db) Note("Bitte zuerst das offene Training abschließen oder verwerfen.")
-    else if(coachBusy) Note("Bitte warten, bis der Coach fertig ist.")
     if(busy.isNotEmpty()) {
         AlertDialog(onDismissRequest={},properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false),
             title={Text(busy)},text={LinearProgressIndicator(Modifier.fillMaxWidth())},confirmButton={})
@@ -65,7 +63,7 @@ import java.time.format.DateTimeFormatter
     val selection=pending
     if(selection==null) {
         Block {
-            Note("Enthält Pläne, Aktivitäten mit GPS und Puls, Tageschecks, Sportprofil, Coach-Verlauf, Vorschläge und Einstellungen.")
+            Note("Enthält Pläne, Aktivitäten mit GPS und Puls, Tageschecks, Übungsbibliothek und Einstellungen.")
             Note("Die Datei ist unverschlüsselt. Wähle einen privaten Speicherort.")
             Primary("Datenstand sichern",available) {
                 val stamp=LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"))
@@ -74,7 +72,7 @@ import java.time.format.DateTimeFormatter
             OutlinedButton(onClick={select.launch(arrayOf("*/*"))},enabled=available,
                 shape=ControlShape,modifier=Modifier.fillMaxWidth()) { Text("Datenstand wiederherstellen") }
         }
-        Note("Zugangsdaten, Sensorauswahl und KI-Budget bleiben getrennt. Auf einem neuen Gerät Coach und Sensor erneut verbinden.")
+        Note("Google Drive und Pulssensor bei Bedarf nach der Wiederherstellung erneut verbinden.")
         val version=remember(app) { app.packageManager.getPackageInfo(app.packageName,0).versionName }
         Note("Installierte App-Version · ${version ?: "unbekannt"}")
     } else {
@@ -87,7 +85,7 @@ import java.time.format.DateTimeFormatter
             Text("GPS-Punkte · "+info.points)
             Text("Pulsmesswerte · "+info.pulses)
             Text("Trainings auf diesem Gerät · "+db.logs().size)
-            Notice("Lokale Daten ersetzen?","Neuere Änderungen gehen verloren. Auch die Einstellungen für automatische Coach-Anfragen werden übernommen. Verwende nur eigene Sicherungen.",MessageKind.Warning)
+            Notice("Lokale Daten ersetzen?","Neuere Änderungen gehen verloren. Verwende nur eigene Sicherungen.",MessageKind.Warning)
             Button(enabled=available,shape=ControlShape,modifier=Modifier.fillMaxWidth(),
                 colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error,contentColor=MaterialTheme.colorScheme.onError),
                 onClick={

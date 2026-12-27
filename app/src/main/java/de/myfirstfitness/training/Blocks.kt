@@ -125,9 +125,6 @@ internal fun Data.resolveSession(session:JSONObject):JSONObject {
     return resolved
 }
 
-internal fun Data.previewPlan(plan:JSONObject)=plan.copyJson().put("sessions",
-    JSONArray(plan.items("sessions").map { resolveSession(it) }))
-
 internal fun Data.validateReferences(plan:JSONObject,changed:Map<String,JSONObject>,today:LocalDate) {
     val locked=logs().map { it.str("planId") }.toSet()+get("active")?.str("planId")
     for(s in plan.items("sessions")) {

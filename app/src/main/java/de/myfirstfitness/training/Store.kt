@@ -32,7 +32,7 @@ interface Journal {
     suspend fun rowId(session:String,stamp:Long):Long
     @Query("SELECT COUNT(*) FROM Point") suspend fun pointCount():Int
     @Query("DELETE FROM Point") suspend fun clearPoints()
-    @Query("DELETE FROM Entry WHERE `key` != 'coachBudget'") suspend fun clearEntries()
+    @Query("DELETE FROM Entry") suspend fun clearEntries()
     @Insert suspend fun insertPoints(points:List<Point>)
     @Insert suspend fun insertPulse(sample:Pulse)
     @Insert suspend fun insertPulses(samples:List<Pulse>)
@@ -51,7 +51,6 @@ abstract class TrainingDb : RoomDatabase() {
 }
 
 class TrainingApp : Application() {
-    internal val coach by lazy { CoachApi(this) }
     val db by lazy { Room.databaseBuilder(this, TrainingDb::class.java, "training.db").build() }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val journal get() = db.journal()
@@ -60,9 +59,12 @@ class TrainingApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Stop previously queued Sunday requests after upgrading.
+        androidx.work.WorkManager.getInstance(this).cancelAllWorkByTag("coach-week")
+        deleteSharedPreferences("coach-access")
         scope.launch(Dispatchers.IO) {
             journal.observe().map { rows ->
-                rows.filter { it.key=="profile" || it.key=="plan" || it.key.startsWith("check:") ||
+                rows.filter { it.key=="plan" || it.key.startsWith("check:") ||
                     it.key.startsWith("skip:") || it.key.startsWith("log:") || it.key.startsWith("exercise:") }
                     .associate { it.key to it.data } to rows.any { it.key=="active" }
             }.distinctUntilChanged().drop(1).collect { (_,active) ->
@@ -89,21 +91,6 @@ class TrainingApp : Application() {
         }
     }
 
-    suspend fun accept(raw: String,draftKey:String) {
-        db.withTransaction {
-            val current = JSONObject(journal.get("plan") ?: "{}")
-            val draft=JSONObject(journal.get(draftKey) ?: error("Dieser Vorschlag ist nicht mehr verfügbar."))
-            require(draft.getString("raw")==raw)
-            val records=journal.all().associate { it.key to JSONObject(it.data) }
-            records.coachProposal(draft.getJSONObject("answer"),LocalDate.now())
-            journal.remove(draftKey)
-            val new = readPlan(raw, current)
-            val id = "version:" + new.str("proposalId")
-            require(journal.get(id) == null) { "Dieser Vorschlag wurde bereits verwendet. Bitte einen neuen Vorschlag erstellen." }
-            journal.save(Entry(id, new.toString()))
-            journal.save(Entry("plan", new.toString()))
-        }
-    }
 }
 
 typealias Data = Map<String, JSONObject>

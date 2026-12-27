@@ -12,7 +12,7 @@ class SwimTest {
     private val today=LocalDate.of(2028,2,29)
     private fun session()=JSONObject().put("id","pool").put("date",today.toString())
         .put("sport","Schwimmen").put("title","Schwimmen").put("steps",JSONArray())
-    private fun plan(s:JSONObject)=emptyMap<String,JSONObject>().coachProposal(
+    private fun plan(s:JSONObject)=emptyMap<String,JSONObject>().applyPlanDelta(
         JSONObject().put("upsert",JSONArray().put(s)).put("remove",JSONArray()),today)!!
 
     @Test fun clubAppointmentWithoutLiveTracking() {
@@ -24,14 +24,14 @@ class SwimTest {
         assertThrows(IllegalArgumentException::class.java) { plan(session().put("sport","Laufen")) }
     }
 
-    @Test fun swimPlanCountsMetersAndOmitsPulse() {
+    @Test fun swimPlanCountsMetersAndKeepsPreviewTarget() {
         val s=session()
         s.getJSONArray("steps").put(JSONObject().put("name","4 × 50 m").put("meters",200).put("low",90).put("high",120))
             .put(JSONObject().put("name","Erholen").put("seconds",20))
             .put(JSONObject().put("name","Kraul").put("meters",100))
         val planned=plan(s).items("sessions").single()
         assertEquals("300 m",planned.displayTarget())
-        assertFalse(planned.steps().first().has("low"))
+        assertEquals(90,planned.steps().first().getInt("low"))
         assertThrows(IllegalArgumentException::class.java) { plan(s.put("sport","Radfahren").apply {
             steps().first().put("sport","Schwimmen")
         }) }
@@ -58,7 +58,7 @@ class SwimTest {
         val db=mapOf("plan" to plan(s),"log:"+log.str("id") to log)
         assertEquals("Erledigt",db.status(log))
         assertTrue(db.unconfirmed(today.plusDays(1)).isEmpty())
-        val context=db.coachContext(today)
+        val context=db.trainingContext(today)
         assertTrue(context.getBoolean("offlineSwim"))
         val activity=context.items("activities").single()
         assertFalse(activity.has("elapsed"))

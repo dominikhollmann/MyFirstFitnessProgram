@@ -6,7 +6,6 @@ import java.time.LocalDate
 import java.util.UUID
 
 internal val fitLabels=listOf("Viel zu leicht","Eher zu leicht","Genau richtig","Eher zu schwer","Viel zu schwer")
-internal val profileFields=listOf("Ziele","Leistungsstand","Beschwerden","Verfügbarkeit","Ausrüstung","Vorlieben")
 internal fun Data.unconfirmed(today:LocalDate):List<JSONObject> {
     val done=logs().map { it.str("planId") }.toSet()
     return plan().items("sessions").filter {
@@ -38,34 +37,26 @@ private fun JSONObject.fields(names:String):JSONObject = JSONObject().also { out
         }
     }
 }
-private const val sessionFields="id title date sport time period until block after direct gapMinutes occasion route remind drink food"
-private const val stepFields="name sport seconds meters reps low high"
-private fun JSONObject.publicSession()=fields(sessionFields)
-    .put("steps",JSONArray(steps().map { it.fields(stepFields) }))
-
-internal fun Data.messages()=filterKeys { it.startsWith("coachMsg:") }.values.sortedBy { it.optLong("stamp") }
-
-internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null,forDrive:Boolean=false):JSONObject {
+internal fun Data.trainingContext(today:LocalDate):JSONObject {
     val start=today.minusDays(28).toString()
-    val end=today.plusDays(42).toString()
     val history=logs()
     val done=history.map { it.str("planId") }.toSet()
-    val sessions=plan().items("sessions").filter { it.str("date") in start..end || (forDrive && it.str("date")>end) }.map {
+    val sessions=plan().items("sessions").filter { it.str("date")>=start }.map {
         val id=it.str("id")
-        (if(forDrive) it.driveSession() else resolveSession(it).publicSession()).put("status",when {
+        it.driveSession().put("status",when {
             id in done -> "erfasst"
             containsKey("skip:$id") -> "ausgefallen"
             it.str("date")<today.toString() -> "ungeklärt"
             else -> "geplant"
         })
     }
-    val recent=history.filter { it.str("date")>=start }.take(if(forDrive) Int.MAX_VALUE else 60).map { log ->
+    val recent=history.filter { it.str("date")>=start }.map { log ->
         log.fields("date sport title planId elapsed meters fit effort knees nextKnee note pending")
             .put("heartRate",log.optJSONObject("heartRate")?.fields("avgBpm maxBpm measuredSeconds belowSeconds inTargetSeconds aboveSeconds"))
-            .put("bloecke",if(forDrive) JSONArray(log.results().map { it.publicMetrics() }) else null)
-            .put("status",status(log)).put("steps",JSONArray(log.steps().take(if(forDrive) 300 else 30).map {
-                it.fields("name actual actualMeters actualReps low high"+if(forDrive) " exercise sport blockIndex" else "")
-                    .put("heartRate",if(forDrive) it.publicMetrics().optJSONObject("heartRate") else null)
+            .put("bloecke",JSONArray(log.results().map { it.publicMetrics() }))
+            .put("status",status(log)).put("steps",JSONArray(log.steps().map {
+                it.fields("name actual actualMeters actualReps low high exercise sport blockIndex")
+                    .put("heartRate",it.publicMetrics().optJSONObject("heartRate"))
             }))
     }
     val older=history.filter { it.str("date")<start }.flatMap { it.statsParts() }.groupBy { it.str("sport") }.map { (sport,logs)->
@@ -75,18 +66,14 @@ internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null,forDrive:B
     val checks=filterKeys { it.startsWith("check:") && it.substringAfter(":")>=start }.mapValues {
         it.value.fields("Müdigkeit Muskelkater Motivation Beschwerden")
     }
-    val previous=messages().takeLast(8).map { it.fields("question message") }
     return JSONObject().put("today",today.toString()).put("offlineSwim",true).put("sessions",JSONArray(sessions))
         .put("goal",plan().optJSONObject("goal")?.fields("label date"))
-        .put("profile",get("profile")?.fields(profileFields.joinToString(" ")))
         .put("activities",JSONArray(recent)).put("older",JSONArray(older)).put("checks",JSONObject(checks))
-        .put("history",JSONArray(previous)).put("openCount",unconfirmed(today).size)
-        .put("draft",draft?.let { JSONObject().put("upsert",JSONArray(it.items("upsert").map { s->s.publicSession() }))
-            .put("remove",it.optJSONArray("remove")).put("goal",it.optJSONObject("goal")?.fields("label date")) })
+        .put("openCount",unconfirmed(today).size)
 }
 
 // The model only supplies deltas. Preserve history, untouched sessions and version ownership locally.
-internal fun Data.coachProposal(answer:JSONObject,today:LocalDate,structured:Boolean=false,catalogChange:Boolean=false):JSONObject? {
+internal fun Data.applyPlanDelta(answer:JSONObject,today:LocalDate,catalogChange:Boolean=false):JSONObject? {
     val current=plan()
     val updates=answer.getJSONArray("upsert").rows()
     val deleted=answer.getJSONArray("remove")
@@ -108,12 +95,11 @@ internal fun Data.coachProposal(answer:JSONObject,today:LocalDate,structured:Boo
         val id=raw.getString("id")
         editable(id)
         require(raw.getString("date")>=today.toString() && raw.str("title").isNotBlank())
-        val s=if(structured) raw.copyJson() else raw.fields(sessionFields).put("steps",JSONArray(raw.getJSONArray("steps").rows().map { it.fields(stepFields) }))
+        val s=raw.copyJson()
         if(s.hasSwim()) {
             require(s.swim() && s.steps().all { !it.has("sport") || it.swim() }) {
                 "Bitte Schwimmen und andere Sportarten als separate Einheiten planen."
             }
-            if(!structured) s.steps().forEach { it.remove("low"); it.remove("high") }
         }
         entries[id]=s
     }

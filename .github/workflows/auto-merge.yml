@@ -42,7 +42,7 @@ jobs:
           required = {
               ("Android", "verify"), ("Security", "dependencies"),
               ("Security", "codeql (java-kotlin, manual)"),
-              ("Security", "codeql (javascript-typescript, none)"),
+              ("Security", "codeql (python, none)"),
               ("Security", "codeql (actions, none)"), ("", "CodeQL")
           }
           fields = "number,author,isDraft,isCrossRepository,headRefOid,mergeStateStatus,latestReviews"
