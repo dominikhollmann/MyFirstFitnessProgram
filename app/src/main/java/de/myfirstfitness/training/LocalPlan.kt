@@ -74,8 +74,9 @@ internal suspend fun TrainingApp.saveChange(data:Data,result:PlanChange) {
         }
     }
     preview?.let { change ->
-        Changes(db.plan(),change.plan)
-        change.library.forEach { Block { Head(it.str("name")); Guide(it) } }
+        val updated=db+change.library.associateBy { "exercise:"+it.str("exercise") }
+        Changes(db.previewPlan(db.plan()),updated.previewPlan(change.plan))
+        change.library.forEach { Block { Head(it.str("name")+if(it.optBoolean("archived")) " · Entfernen" else " · Bibliothek"); Guide(it) } }
         if(!busy) Primary("Vorschlag übernehmen") {
             busy=true
             scope.launch {

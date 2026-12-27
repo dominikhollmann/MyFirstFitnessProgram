@@ -1,27 +1,38 @@
-# Änderungsformat 1
+# My TrAIner · Planänderungen in Version 2
 
-Das Beispiel ist fiktiv. Daten, IDs und Belastungen aus dem aktuellen Stand verwenden. Datumswerte im Format YYYY-MM-DD, Uhrzeiten HH:mm, Zahlen ganzzahlig. Keine Nullwerte oder unbekannten Felder.
+Lies zuerst die Trainingsdaten. Übernimm `basis` exakt und setze `version` auf 2. Die App akzeptiert ausschließlich dieses Austauschformat. Sende ein Objekt mit mindestens einer Änderung. Verwende keine Nullwerte, zusätzlichen Felder oder Kommentare. [Beispiele](beispiele.json) enthalten fiktive Daten. Die App prüft alle Änderungen gemeinsam.
 
-## Lesen
+## Übungsbibliothek
 
-basis ist der aktuelle Planstand. sessions enthält die geplanten Einheiten, activities die Aufzeichnungen. status nennt den Verarbeitungsstand. Bei Einheiten entsprechen date, title, time, until, period, occasion, after, direct, gapMinutes, remind, drink, food und steps den unten beschriebenen Feldern. Bei Abschnitten entsprechen name, seconds, reps, meters, manual, low/high, exercise, description, area, tips, equipment, alternatives, cue und rest der Aufgabe, den Zielen, dem Puls, der Übungs-ID, Beschreibung, Bereich, Hinweisen, Ausrüstung, Alternativen, Ansage und Pause. actual, actualMeters und actualReps sind gemessene bzw. bestätigte Werte.
+Die Liste `uebungen` in den Trainingsdaten enthält Definitionen mit stabiler ID und den letzten Leistungen. Verwende vorhandene IDs. Im **Änderungspaket** ist `uebungen` ein Objekt mit optionalen Listen `neu`, `aendern` und `entfernen`.
 
-## Schreiben
+- Für eine neue Übung eine eindeutige ID mit Buchstaben A–Z, a–z, Ziffern, Bindestrich oder Unterstrich wählen. Immer `id`, `name`, `bereich`, `beschreibung` und `zieltyp` angeben. Optional sind Textlisten für `hinweise`, `ausruestung` und `alternativen`. Die Anleitung soll Ausgangsposition, Ablauf und wichtige Hinweise enthalten.
+- Die Zieltypen `dauer`, `strecke`, `wiederholungen` und `manuell` legen nur die Art der Vorgabe fest. Ein konkreter Wert gehört in den Trainingsabschnitt. Auch unter Sonstiges können eigene Übungen angelegt werden.
+- Unter `aendern` die vollständige Definition unter gleicher ID senden, ohne `leistungen`. Änderungen gelten für offene Einheiten. Bei Wechsel des Zieltyps alle betroffenen offenen Einheiten im selben Paket anpassen.
+- Unter `entfernen` nur IDs senden. Verweise aus offenen Einheiten vorher oder im selben Paket entfernen. Entfernte IDs bleiben für die Historie reserviert. Aufzeichnungen bewahren ihre ursprünglichen Anleitungen.
 
-- version ist 1. basis exakt übernehmen. Mindestens eines von neu, aendern, entfernen oder ziel ist erforderlich.
-- neu enthält Einheiten ohne id. Für Verweise im selben Änderungspaket eine eindeutige temporäre ref vergeben. Die App erzeugt dauerhafte IDs.
-- aendern enthält die vollständige neue Fassung einer Einheit samt bestehender id. Auch beibehaltene Terminangaben und Abschnitte angeben. Unveränderte Einheiten weglassen.
-- entfernen enthält nur vorhandene IDs. Vergangene, ausgefallene, laufende und erledigte Einheiten sind gesperrt.
-- ziel enthält name und datum. Beispiel für eine einzelne Änderung mit fiktiven Werten:
+## Einheiten
 
-```json
-{"version":1,"basis":"plan-123","aendern":[{"id":"lauf-1","datum":"2027-01-05","titel":"Locker","sport":"Laufen","abschnitte":[{"aufgabe":"Joggen","minuten":20}]}]}
-```
+- `neu` enthält Einheiten ohne ID. Mit `ref` optional innerhalb des Pakets auf sie verweisen. Die App vergibt dauerhafte IDs. `aendern` enthält vollständige Einheiten mit vorhandener `id`, ohne `status` und ohne `ref`. `entfernen` enthält IDs. Unveränderte Einheiten weglassen. Vergangene, ausgefallene, laufende und erledigte Einheiten sind gesperrt. Optional `ziel` mit `name` und `datum` setzen.
+- Pflichtfelder sind `datum` (YYYY-MM-DD), `titel` und `bloecke`. Optional sind `zeit` (HH:mm), `bis`, alternativ `tageszeit`, außerdem `anlass`, `route`, `erinnerung` vor einem festen Termin sowie Intervalle `trinken` und `essen` in Minuten. Für getrennte Einheiten stehen `block` als Gruppenname, `nach` (ID oder ref) und `direkt` oder `pauseMinuten` zur Verfügung.
+- Für eine gemeinsame Aufzeichnung 1 bis 16 geordnete Sportblöcke in `bloecke` angeben. Jeder hat `sport` und `abschnitte`. Wiederholte Sportarten sind möglich. Die App erzeugt manuell bestätigte Wechsel selbst. Nur eine Gesamtbewertung abfragen.
+- Schwimmen ist ausschließlich als erster oder einziger Block erlaubt. Vereinstraining darf ohne Abschnitte bleiben. Schwimmvorgaben dienen zum Nachlesen. Keine Live-Aufzeichnung im Wasser. Zeit und Strecke können freiwillig am Ende eingetragen werden.
+- Jeder Abschnitt hat entweder `uebung` mit ID oder `aufgabe` für eine freie Aufgabe. Optional ersetzt `ansage` die Standardansage, daher die konkrete Vorgabe mitsprechen. Eine reine Pause wird als `{"pause":30}` in Sekunden geschrieben. Für Wiederholungen `{"runden":3,"abschnitte":[...]}` ohne weitere Verschachtelung verwenden. Maximal 300 Abschnitte einschließlich Wechsel nach Auflösung.
 
-## Einheiten und Aufgaben
+## Umfang und Intensität
 
-- Pflichtfelder sind datum, titel und sport. Optional zeit mit bis oder tageszeit, anlass, block, nach (ID oder ref), direkt oder pauseMinuten. erinnerung in Minuten vor einer festen Uhrzeit. trinken und essen sind Erinnerungsintervalle in Minuten. Zulässige Werte für sport und route stehen im Schema.
-- abschnitte enthält Aufgaben oder Blöcke mit runden und einfachen abschnitten im Feld abschnitte. Keine verschachtelten Blöcke. Nach Expansion höchstens 300 Aufgaben pro Einheit. Nur Schwimmen darf einen leeren Ablauf haben und wird separat geplant.
-- Pro Aufgabe genau ein Ziel aus sekunden, minuten, meter, wiederholungen oder manuell (true). Ruhephase als pause (true) mit Zeit. Puls als puls mit [Untergrenze, Obergrenze]. Keine Pulsvorgabe beim Schwimmen.
-- Bei bekannten Übungen uebung mit der vorhandenen ID und aufgabe mit dem genauen Namen. Neue Übung mit eigenem Namen, bereich, beschreibung, optional hinweise, ausruestung, alternativen (jeweils Liste von Texten) und ansage. Die kurze Ansage ersetzt die Standardansage, also Ziel und Zählweise nennen. Technisch verschiedene Varianten unterschiedlich benennen.
-- Für Koppeltraining sport pro Aufgabe angeben. Bei Wegstrecken ohne GPS manuell bestätigen. Keine GPS-Daten in die Planung aufnehmen.
+Genau einen Umfang wählen, etwa `{"typ":"meter","wert":400}` im Feld `umfang` oder kurz `"meter":400`. Weitere Einheiten sind `sekunden`, `minuten`, `wiederholungen` und `manuell` mit true. Werte sind ganze Zahlen.
+
+Optional genau eine `intensitaet` ergänzen. Keine parallelen Zielbereiche angeben.
+
+| typ | Vorgabe |
+|---|---|
+| puls | von und bis in bpm |
+| geschwindigkeit | von und bis in km/h, Dezimalpunkt möglich |
+| pace_km | von und bis in MM:SS pro Kilometer, schnellere Zeit zuerst |
+| pace_100m | wie oben pro 100 m beim Schwimmen |
+| subjektiv | wert aus Sehr locker, Locker, Moderat, Anstrengend, Sehr anstrengend |
+
+## Rückblick
+
+`sessions` enthält Einheiten mit Status. In `activities` stehen gemeinsame Bewertungen, Notizen und Gesamtwerte. `bloecke` enthält aufgezeichnete Teilzeiten, Strecken und verfügbare Pulszusammenfassungen inklusive Wechsel. `steps` enthält tatsächliche Werte in `actual` (Sekunden), `actualMeters`, `actualReps` sowie ggf. `heartRate`. Blockindex und Sportart zusammen auswerten. Gesamtwerte enthalten nachgetragene Schwimmwerte bereits. Fehlende Messungen niemals als Null interpretieren.

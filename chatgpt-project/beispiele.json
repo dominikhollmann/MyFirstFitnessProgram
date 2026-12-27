@@ -1,148 +1,34 @@
 {
-  "version": 1,
+  "version": 2,
   "basis": "initial",
+  "uebungen": {
+    "neu": [{
+      "id": "seitstuetz-links", "name": "Seitstütz links", "bereich": "Rumpf",
+      "beschreibung": "Auf dem linken Unterarm abstützen, Hüfte anheben und ruhig weiteratmen.",
+      "hinweise": ["Schulter über dem Ellenbogen halten"], "zieltyp": "dauer"
+    }]
+  },
   "neu": [
     {
-      "sport": "Krafttraining",
-      "titel": "Stabilität",
-      "datum": "2027-01-05",
-      "abschnitte": [
-        {
-          "runden": 2,
-          "abschnitte": [
-            {
-              "aufgabe": "Dead Bug",
-              "wiederholungen": 8,
-              "bereich": "Rumpf",
-              "beschreibung": "In Rückenlage Arm und gegenüberliegendes Bein langsam absenken und zurückführen. Seiten wechseln.",
-              "hinweise": [
-                "Ruhig weiteratmen"
-              ],
-              "ausruestung": [
-                "Matte"
-              ],
-              "ansage": "Dead Bug. Acht Wiederholungen im Wechsel.",
-              "alternativen": [
-                "Sit-ups"
-              ]
-            },
-            {
-              "aufgabe": "Pause",
-              "pause": true,
-              "sekunden": 30
-            },
-            {
-              "aufgabe": "Plank",
-              "sekunden": 20
-            }
-          ]
-        }
+      "datum": "2027-01-05", "titel": "Lauf und Stabilität",
+      "bloecke": [
+        {"sport":"Laufen","abschnitte":[
+          {"aufgabe":"Einlaufen","umfang":{"typ":"minuten","wert":10},"intensitaet":{"typ":"subjektiv","wert":"Locker"}},
+          {"aufgabe":"Intervall","umfang":{"typ":"meter","wert":400},"intensitaet":{"typ":"pace_km","von":"05:00","bis":"05:20"}}
+        ]},
+        {"sport":"Krafttraining","abschnitte":[
+          {"runden":2,"abschnitte":[{"uebung":"standard-0","sekunden":30},{"pause":20},{"uebung":"seitstuetz-links","sekunden":15}]}
+        ]}
       ]
     },
     {
-      "sport": "Sonstiges",
-      "titel": "Mobilität",
-      "datum": "2027-01-06",
-      "abschnitte": [
-        {
-          "aufgabe": "Schulterkreisen",
-          "sekunden": 30,
-          "beschreibung": "Die Schultern langsam nach hinten kreisen lassen."
-        }
+      "datum":"2027-01-07","titel":"Drei Sportarten",
+      "bloecke":[
+        {"sport":"Schwimmen","abschnitte":[{"aufgabe":"Kraul","meter":400,"intensitaet":{"typ":"pace_100m","von":"02:00","bis":"02:15"}}]},
+        {"sport":"Radfahren","abschnitte":[{"aufgabe":"Rad","minuten":20,"intensitaet":{"typ":"geschwindigkeit","von":20.5,"bis":23}}]},
+        {"sport":"Laufen","abschnitte":[{"aufgabe":"Auslaufen","meter":1500,"intensitaet":{"typ":"puls","von":115,"bis":135}}]}
       ]
     },
-    {
-      "sport": "Schwimmen",
-      "titel": "Vereinstraining",
-      "datum": "2027-01-07",
-      "zeit": "19:00",
-      "bis": "20:00",
-      "anlass": "Vereinstraining",
-      "abschnitte": []
-    },
-    {
-      "sport": "Radfahren",
-      "titel": "Koppeltraining",
-      "datum": "2027-01-08",
-      "abschnitte": [
-        {
-          "aufgabe": "Einrollen",
-          "minuten": 10
-        },
-        {
-          "aufgabe": "Wechsel",
-          "sport": "Wechsel",
-          "manuell": true
-        },
-        {
-          "aufgabe": "Locker laufen",
-          "sport": "Laufen",
-          "meter": 500
-        }
-      ]
-    },
-    {
-      "sport": "Wandern",
-      "titel": "Runde",
-      "datum": "2027-01-09",
-      "route": "Hin und zurück",
-      "abschnitte": [
-        {
-          "aufgabe": "Gehen",
-          "minuten": 40
-        }
-      ]
-    },
-    {
-      "sport": "Bouldern",
-      "titel": "Technik",
-      "datum": "2027-01-10",
-      "abschnitte": [
-        {
-          "aufgabe": "Route",
-          "manuell": true
-        }
-      ]
-    },
-    {
-      "sport": "Laufen",
-      "titel": "Einlaufen",
-      "datum": "2027-01-11",
-      "ref": "lauf",
-      "abschnitte": [
-        {
-          "aufgabe": "Locker",
-          "minuten": 10,
-          "puls": [
-            110,
-            135
-          ]
-        }
-      ]
-    },
-    {
-      "sport": "Krafttraining",
-      "titel": "Rumpf",
-      "datum": "2027-01-11",
-      "nach": "lauf",
-      "direkt": true,
-      "abschnitte": [
-        {
-          "aufgabe": "Sit-ups",
-          "wiederholungen": 6
-        }
-      ]
-    },
-    {
-      "sport": "Schwimmen",
-      "titel": "Technik",
-      "datum": "2027-01-12",
-      "abschnitte": [
-        {
-          "aufgabe": "Locker",
-          "meter": 100
-        }
-      ]
-    }
+    {"datum":"2027-01-09","titel":"Verein","zeit":"10:00","bloecke":[{"sport":"Schwimmen"}]}
   ]
 }

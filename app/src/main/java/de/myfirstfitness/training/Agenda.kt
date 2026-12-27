@@ -123,7 +123,7 @@ internal class AgendaIndex(db:Data) {
                                     if(skipped) "Ausgefallen" else null
                                 ).distinct().joinToString(" · ")
                                 SportRow(session.str("sport"),session.title(),subtitle,
-                                    if(skipped) "" else session.agendaDuration(),mark=mark) { planned(session) }
+                                    if(skipped) "" else session.agendaDuration(),mark=mark,bars=session.bars()) { planned(session) }
                             }
                         }
                         extra.forEach { log -> RecordedRow(db,log,recorded) }
@@ -136,5 +136,5 @@ internal class AgendaIndex(db:Data) {
 
 @Composable private fun RecordedRow(db:Data,log:JSONObject,open:(JSONObject)->Unit) {
     val result=db.dayResult(log)
-    SportRow(log.str("sport"),log.title(),result.label,mark=result.mark) { open(log) }
+    SportRow(log.str("sport"),log.title(),result.label,mark=result.mark,bars=log.bars()) { open(log) }
 }

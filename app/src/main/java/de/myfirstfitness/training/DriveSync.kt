@@ -40,7 +40,7 @@ internal fun Context.stopDrive() {
     WorkManager.getInstance(this).cancelUniqueWork(WORK)
 }
 
-private fun JSONObject.safeFields(keys:String)=JSONObject().also { out ->
+internal fun JSONObject.safeFields(keys:String)=JSONObject().also { out ->
     keys.split(" ").forEach { k ->
         when(val v=opt(k)) {
             is Boolean, is String, is Number -> out.put(k,v)
@@ -48,20 +48,14 @@ private fun JSONObject.safeFields(keys:String)=JSONObject().also { out ->
     }
 }
 
-private fun JSONObject.driveStep()=safeFields("name sport seconds meters reps low high manual rest exercise description area cue")
-    .also { out -> for(k in listOf("equipment","tips","alternatives")) if(has(k)) out.put(k,JSONArray(words(k))) }
-
-internal fun JSONObject.driveSession()=safeFields("id title date sport time period until block after direct gapMinutes occasion route remind drink food")
-    .put("steps",JSONArray(steps().map { it.driveStep() }))
-
 internal fun Data.driveSummary(today:LocalDate,status:String):JSONObject {
     val context=coachContext(today,forDrive=true)
     context.remove("history")
     val catalog=library().map { e ->
-        e.driveStep().put("leistungen",JSONArray(performances(e).take(12)))
+        e.definition().put("leistungen",JSONArray(performances(e).take(12)))
     }
     return context.put("basis",plan().revision()).put("status",status)
-        .put("uebungen",JSONArray(catalog)).put("version",1)
+        .put("uebungen",JSONArray(catalog)).put("version",2)
 }
 internal fun documentText(doc:JSONObject):String {
     val content=doc.getJSONObject("body").items("content")
@@ -134,6 +128,10 @@ internal fun Data.evaluateDrive(raw:String,today:LocalDate):DriveDecision {
     }
     val receipt=JSONObject().put("hash",hash).put("id",change.plan.revision())
         .put("stamp",System.currentTimeMillis()).put("count",change.plan.items("sessions").size)
+    receipt.put("catalogUndo",JSONArray(change.library.map {
+        val key="exercise:"+it.str("exercise")
+        JSONObject().put("key",key).put("previous",get(key))
+    }))
     return DriveDecision("Plan übernommen",change,receipt)
 }
 
@@ -163,7 +161,17 @@ internal fun Data.previousDrivePlan(today:LocalDate):JSONObject? {
 
 internal suspend fun TrainingApp.undoDrive():Boolean=db.withTransaction {
     if(TrainingService.live.value!=null) return@withTransaction false
-    val restored=snapshot().previousDrivePlan(LocalDate.now()) ?: return@withTransaction false
+    val data=snapshot()
+    val restored=data.previousDrivePlan(LocalDate.now()) ?: return@withTransaction false
+    for(row in data["driveReceipt"]?.items("catalogUndo").orEmpty()) {
+        val key=row.getString("key")
+        require(key.startsWith("exercise:"))
+        val previous=row.optJSONObject("previous")
+        if(previous==null) journal.remove(key) else {
+            require(key=="exercise:"+previous.getString("exercise") && previous.kind()!=null)
+            journal.save(Entry(key,previous.toString()))
+        }
+    }
     journal.save(Entry("version:"+restored.revision(),restored.toString()))
     journal.save(Entry("plan",restored.toString()))
     true

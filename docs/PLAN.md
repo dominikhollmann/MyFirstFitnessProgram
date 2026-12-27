@@ -1,4 +1,6 @@
-# Trainingsplan als JSON
+# Internes Planformat des privaten Coaches
+
+Für ChatGPT und Google Drive gilt [Änderungsformat 2](../chatgpt-project/Datenformat.md).
 
 Die App erstellt aus den Änderungen des Coaches einen vollständigen Plan und übernimmt ihn nach Bestätigung. Die Trainingshistorie bleibt bestehen.
 

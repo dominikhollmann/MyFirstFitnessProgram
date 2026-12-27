@@ -76,14 +76,16 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
 }
 
-@Composable internal fun SportRow(sport:String, title:String, sub:String, value:String="", mark:DayMark?=null, action:()->Unit) {
-    val tint=LocalBrand.current.sport(sport)
+@Composable internal fun SportRow(sport:String, title:String, sub:String, value:String="", mark:DayMark?=null, bars:List<String> = listOf(sport), action:()->Unit) {
+    val tint=LocalBrand.current.sport(bars.first())
     Surface(onClick=action,modifier=Modifier.fillMaxWidth(),shape=CardShape) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact=maxWidth<288.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
             Row(Modifier.fillMaxWidth().heightIn(min=66.dp).padding(start=12.dp,end=16.dp,top=10.dp,bottom=10.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(5.dp,40.dp).background(tint,RoundedCornerShape(3.dp)))
+                Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    bars.forEach { Box(Modifier.size(5.dp,40.dp).background(LocalBrand.current.sport(it),RoundedCornerShape(3.dp))) }
+                }
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text(title,style=MaterialTheme.typography.titleMedium,color=tint)
                     if(sub.isNotBlank()) Note(sub)
@@ -144,7 +146,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             return
         }
         if(pending!=null || TrainingService.live.value!=null) return
-        val s=if(session.has("started")) session else newLog(session)
+        val s=if(session.has("started")) session else newLog(db.resolveSession(session))
         val active=db["active"]
         if(active!=null && s.str("id")!=active.str("id")) {
             android.widget.Toast.makeText(ctx,"Offene Einheit zuerst abschließen",android.widget.Toast.LENGTH_LONG).show()
@@ -154,7 +156,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
         pending=s
         val requested=mutableListOf<String>()
         if(android.os.Build.VERSION.SDK_INT>=33) requested.add(android.Manifest.permission.POST_NOTIFICATIONS)
-        if(s.str("sport") in listOf("Laufen","Radfahren","Wandern") || s.steps().any { it.has("meters") || it.str("sport") in listOf("Laufen","Radfahren") }) {
+        if(s.str("sport") in listOf("Laufen","Radfahren","Wandern") || s.steps().any { it.has("meters") || it.str("sport") in listOf("Laufen","Radfahren","Wandern") }) {
             requested.add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             requested.add(android.Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -287,11 +289,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                                 }
                                 Head(next?.title() ?: if(list.isEmpty())"Kein Training geplant" else "Keine offenen Einheiten")
                                 if(next!=null) {
-                                    Note(listOf(next.str("sport").takeUnless { it==next.title() },next.displayTarget()).filterNotNull().joinToString(" · "))
+                                    Note(listOf(next.bars().joinToString(" → ").takeUnless { it==next.title() },if(next.bars().size>1) next.agendaDuration() else next.displayTarget()).filterNotNull().joinToString(" · "))
                                     db.timing(next).label.takeIf(String::isNotBlank)?.let { Text(it,color=LocalBrand.current.warning) }
                                 }
-                                Primary(if(next==null)"Freies Training" else if(next.hasSwim()) "Training ansehen" else "Training starten") {
-                                    if(next==null)page="Frei" else if(next.hasSwim()) details(next) else begin(next)
+                                Primary(if(next==null)"Freies Training" else if((next.hasSwim() || next.withSwim())) "Training ansehen" else "Training starten") {
+                                    if(next==null)page="Frei" else if((next.hasSwim() || next.withSwim())) details(next) else begin(next)
                                 }
                             }
                             if(next!=null) OutlinedButton(shape=ControlShape,onClick={page="Frei"},modifier=Modifier.fillMaxWidth()) { Text("+ Freies Training") }
@@ -312,22 +314,32 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         TextButton(onClick={page="Bibliothek"}) { Text("Übungsbibliothek  ›") }
                     }
                     "Bibliothek" -> LibraryScreen(db) { begin(it) }
-                    "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { s ->
+                    "Einheit" -> db.plan().items("sessions").find { it.str("id")==selected }?.let { raw ->
+                        val s=db.resolveSession(raw)
                         PageTitle(s.title())
-                        Note(s.dayLabel()+" · "+s.slot()+" · "+s.str("sport"))
+                        Note(s.dayLabel()+" · "+s.slot()+" · "+s.bars().joinToString(" → "))
                         db.timing(s).label.takeIf(String::isNotBlank)?.let { Note(it) }
                         if(s.hasSwim()) Note("Ohne Live-Aufzeichnung · "+s.targetLabel())
+                        if(s.withSwim()) Block {
+                            Head("Schwimmen · ohne Aufzeichnung")
+                            Note("Starte den Wechsel erst nach dem Schwimmen. Zeit und Strecke kannst du am Ende ergänzen.")
+                            s.items("swimBlock").forEach { x ->
+                                Text(x.str("name")+" · "+stepLabel(x))
+                                if(x.intensityLabel().isNotEmpty()) Note(x.intensityLabel())
+                                Guide(x)
+                            }
+                        }
                         if(s.steps().isNotEmpty()) Block { s.steps().forEach { x ->
                             Text(x.str("name")+" · "+stepLabel(x))
                             Guide(x)
-                            if(!s.hasSwim() && x.has("low")) Note("Zielpuls "+x.str("low")+"–"+x.str("high"))
+                            if(x.intensityLabel().isNotEmpty()) Note(x.intensityLabel())
                         } }
                         if(s.hasSwim()) {
                             if(s.str("date")<=today.toString()) Primary("Als erledigt markieren") {
                                 day=s.str("date"); page="Nachtragen"
                             }
                         } else {
-                            Primary("Training starten") { begin(s) }
+                            Primary(if(s.withSwim()) "Nach Schwimmen Wechsel starten" else "Training starten") { begin(s) }
                             TextButton(onClick={page="Nachtragen";day=s.str("date")}) { Text("Nachtragen") }
                         }
                     }
@@ -370,13 +382,13 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
             listOf(s.slot(),s.displayTarget(),if(skipped) "Ausgefallen" else "Geplant",
                 if(skipped) "" else db.timing(s).label).filter(String::isNotBlank).joinToString(" · ")
         }
-        SportRow(s.str("sport"),s.title(),sub,mark=mark) {
+        SportRow(s.str("sport"),s.title(),sub,mark=mark,bars=s.bars()) {
             if(activity!=null) log("log:"+activity.str("id")) else details(s)
         }
     }
     logs.forEach { s ->
         val result=db.dayResult(s)
-        SportRow(s.str("sport"),s.title(),result.label,mark=result.mark) {
+        SportRow(s.str("sport"),s.title(),result.label,mark=result.mark,bars=s.bars()) {
             log("log:"+s.str("id"))
         }
     }
