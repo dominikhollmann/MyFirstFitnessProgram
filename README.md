@@ -5,7 +5,7 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 ## Ausprobieren
 
 1. [Training.apk herunterladen](https://github.com/dominikhollmann/MyFirstFitnessProgram/releases/latest/download/Training.apk) und unter Android installieren. Ältere Debug-Versionen haben eine andere Signatur. Ihre Deinstallation löscht die lokalen Daten.
-2. Bei Bedarf den [Trainingsplan](docs/PLAN.md) im ChatGPT-Projekt besprechen und per Google Drive übernehmen. Unter **Heute** stehen Tagesplan und Wochenübersicht.
+2. Bei Bedarf den [Trainingsplan](docs/PLAN.md) im ChatGPT-Projekt besprechen und per Google Drive übernehmen. Unter **Heute** findest du deinen Tagesplan.
 3. Über **Freies Training** eine Sportart wählen. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
 
