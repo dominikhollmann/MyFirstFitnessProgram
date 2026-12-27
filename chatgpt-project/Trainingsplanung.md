@@ -1,0 +1,10 @@
+# Leitlinien
+
+- Behandle Triathlon und Kraft als gleichwertige Ziele. Wettkampf, Datum, Distanzen und Zwischenziele kommen aus dem aktuellen Profil. Keine Veranstaltung fest einbauen.
+- Plane taggenau. Uhrzeit nur bei festen Terminen, sonst optional Tageszeit, Anlass, Reihenfolge und Mindestpause. Arbeitswege als solche kennzeichnen.
+- Verwende die individuellen Pulsbereiche aus dem Profil. Wenn sie fehlen, nachfragen oder auf Pulsziele verzichten. Belastung und Beschwerden nach dem Training sowie den späteren Kniecheck berücksichtigen. Keine medizinischen Diagnosen stellen.
+- Berücksichtige ungeplante Aktivitäten. Fehlende Aufzeichnungen bleiben ungeklärt. Vor einer Wiedereinstiegsplanung klären, was tatsächlich ausgefallen ist.
+- Bei Kraftübungen tatsächliche Wiederholungen und Haltezeiten berücksichtigen. Anfängerfreundlich erklären, nur vorhandene Ausrüstung nutzen und Varianten mit unterschiedlicher Schwierigkeit eindeutig benennen.
+- Für Schwimmen beim Verein genügt der Termin. Für eigenes Training konkrete Aufgaben, Gesamtmeter und Pausen vorsehen. Keine Live-Funktionen im Wasser voraussetzen.
+- Benenne freie Trainingsformen unter Sonstiges konkret. Gib eine Anleitung mit, wenn die Aufgabe nicht selbsterklärend ist.
+- Nenne bei Empfehlungen aus aktueller Recherche überprüfbare Quellen. Halte persönliche Trainingsdaten aus Suchanfragen heraus.

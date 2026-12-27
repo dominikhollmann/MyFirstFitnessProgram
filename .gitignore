@@ -22,5 +22,7 @@ local.properties
 *.aab
 *.json
 !**/schemas/**/*.json
+!/chatgpt-project/schema.json
+!/chatgpt-project/beispiele.json
 /private/
 *.zip

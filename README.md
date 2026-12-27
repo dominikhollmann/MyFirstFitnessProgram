@@ -5,13 +5,25 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 ## Ausprobieren
 
 1. [Training.apk herunterladen](https://github.com/dominikhollmann/MyFirstFitnessProgram/releases/latest/download/Training.apk) und unter Android installieren. Ältere Debug-Versionen haben eine andere Signatur. Ihre Deinstallation löscht die lokalen Daten.
-2. Bei Bedarf unter **Coach** einen [Trainingsplan](docs/PLAN.md) vorschlagen lassen. Der Vorschlag wird erst nach Bestätigung aktiv.
+2. Bei Bedarf unter **Plan → Coach öffnen** einen [Trainingsplan](docs/PLAN.md) vorschlagen lassen. Der Vorschlag wird erst nach Bestätigung aktiv.
 3. Über **Freies Training** eine Sportart wählen. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
 
 ## Persönlicher Coach
 
-Unter **Coach** lassen sich Training und Wochenplanung im Chat besprechen. Der Coach benötigt einen eigenen privaten Dienst. Die [Einrichtung und Kostenkontrolle](docs/COACH.md) beschreiben den optionalen Zugang. Ohne Verbindung funktionieren die lokalen Trainingsfunktionen weiter.
+Unter **Plan → Coach öffnen** lassen sich Training und Wochenplanung im Chat besprechen. Der Coach benötigt einen eigenen privaten Dienst. Die [Einrichtung und Kostenkontrolle](docs/COACH.md) beschreiben den optionalen Zugang. Ohne Verbindung funktionieren die lokalen Trainingsfunktionen weiter.
+
+## Freie Übungen und strukturierte Vorschläge
+
+Unter **Freies Training → Übungsbibliothek** nach Name, Bereich oder Ausrüstung suchen. Die Übung öffnen, Ziel anpassen und hinzufügen. Für mehrere Übungen kann die Pause eingestellt werden. Ein Tipp auf eine ausgewählte Übung mit × entfernt sie. Die Bibliothek zeigt die letzten tatsächlichen Leistungen. Der direkte Start einer Sportart bleibt möglich.
+
+**Plan → ChatGPT-Vorschlag prüfen** zeigt den aktuellen Planstand und auf Wunsch die IDs. Für einen Vorschlag die [Projektanweisungen](chatgpt-project/Projektanweisungen.md) und die [Formatbeschreibung](chatgpt-project/Datenformat.md) verwenden. Die [Beispiele](chatgpt-project/beispiele.json) sind synthetisch. Vor einem Test Datum und basis anpassen. Nur das JSON einfügen, die Vorschau prüfen und bestätigen. Die App verbindet sich in dieser Version nicht mit einem gemeinsamen Dateispeicher. Eine Datensicherung ist kein Planvorschlag.
+
+Mit Python 3 lässt sich der Aufbau optional lokal prüfen.
+
+```sh
+python chatgpt-project/validate.py chatgpt-project/beispiele.json
+```
 
 ## Bluetooth-Pulssensor
 

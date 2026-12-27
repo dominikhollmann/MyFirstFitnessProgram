@@ -84,7 +84,7 @@ internal fun Data.coachContext(today:LocalDate,draft:JSONObject?=null):JSONObjec
 }
 
 // The model only supplies deltas. Preserve history, untouched sessions and version ownership locally.
-internal fun Data.coachProposal(answer:JSONObject,today:LocalDate):JSONObject? {
+internal fun Data.coachProposal(answer:JSONObject,today:LocalDate,structured:Boolean=false):JSONObject? {
     val current=plan()
     val updates=answer.getJSONArray("upsert").rows()
     val deleted=answer.getJSONArray("remove")
@@ -106,7 +106,7 @@ internal fun Data.coachProposal(answer:JSONObject,today:LocalDate):JSONObject? {
         val id=raw.getString("id")
         editable(id)
         require(raw.getString("date")>=today.toString() && raw.str("title").isNotBlank())
-        val s=raw.fields(sessionFields).put("steps",JSONArray(raw.getJSONArray("steps").rows().map { it.fields(stepFields) }))
+        val s=if(structured) raw.copyJson() else raw.fields(sessionFields).put("steps",JSONArray(raw.getJSONArray("steps").rows().map { it.fields(stepFields) }))
         if(s.hasSwim()) {
             require(s.swim() && s.steps().all { !it.has("sport") || it.swim() }) {
                 "Bitte Schwimmen und andere Sportarten als separate Einheiten planen."

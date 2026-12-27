@@ -25,12 +25,12 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@Composable fun Active(s:JSONObject) {
+@Composable fun Active(s:JSONObject,db:Data=emptyMap()) {
     val ctx=LocalContext.current
     fun cmd(name:String, v:String?=null) = TrainingService.send(ctx,name,v)
     var confirm by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
-    var choose by remember { mutableStateOf(false) }
+    var choose by remember(s.optInt("index")) { mutableStateOf(false) }
     val x=s.currentStep()
     val paused=s.optBoolean("paused")
     val done=s.optBoolean("complete")
@@ -73,7 +73,7 @@ import java.util.Locale
             s.steps().getOrNull(s.optInt("index")+1)?.let {Text("Danach: "+it.str("name"),color=accent)}
         }
     }
-    val next=if(x?.has("reps")==true)"Satz bestätigen" else "Nächster Abschnitt"
+    val next=if(x?.has("manual")==true)"Abschnitt bestätigen" else if(x?.has("reps")==true)"Satz bestätigen" else "Nächster Abschnitt"
     when {
         done -> Primary("Training beenden") {confirm=true}
         paused && x!=null -> OutlinedButton(shape=ControlShape,onClick={cmd("next")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)) {Text(next)}
@@ -102,11 +102,15 @@ import java.util.Locale
         }
     }
     if(!done) OutlinedButton(shape=ControlShape,onClick={confirm=true},modifier=Modifier.fillMaxWidth()) {Text("Training beenden")}
-    if(x!=null && (x.str("name") in exercises || x.has("reps"))) {
-        ExerciseGuide(x.str("name"))
-        TextButton(onClick={choose=!choose}) { Text("Übung austauschen") }
-        if(choose) exercises.filter { (it=="Plank")==x.has("seconds") }.forEach { n ->
-            TextButton(onClick={cmd("swap",n);choose=false}) {Text(n)}
+    if(x!=null && !done) key(s.optInt("index")) {
+        Guide(x)
+        val options=db.library().filter { it.kind()==x.kind() && it.str("name")!=x.str("name") }
+            .sortedByDescending { it.str("name") in x.words("alternatives") }
+        if(!x.optBoolean("rest") && options.isNotEmpty() && (x.has("exercise") || x.has("reps") || x.str("name") in exercises)) {
+            TextButton(onClick={choose=!choose}) { Text("Übung austauschen") }
+            if(choose) options.forEach { e ->
+                TextButton(onClick={cmd("swap",e.toString());choose=false}) {Text(e.str("name"))}
+            }
         }
     }
     if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Training abschließen?")},
@@ -123,15 +127,12 @@ import java.util.Locale
     if(discard) RemovalDialog(true,{discard=false}) { discard=false;cmd("discard") }
 }
 
-@Composable fun ExerciseGuide(name:String) {
-    val guide=when(name) {
+internal fun standardGuide(name:String):String = when(name) {
         "Plank" -> "Unterarme unter den Schultern aufstützen. Körper in einer Linie halten. Ruhig weiteratmen und die Hüfte nicht absinken lassen."
         "Sit-ups" -> "In Rückenlage die Beine anstellen. Beim Ausatmen den Oberkörper kontrolliert aufrichten. Beim Einatmen absenken. Nicht am Kopf ziehen."
         "Liegestütze" -> "Hände etwas weiter als schulterbreit. Körper in einer Linie absenken und beim Ausatmen hochdrücken. Schultern nicht zu den Ohren ziehen."
         "Klimmzüge" -> "Stabile Stange greifen. Schulterblätter kontrolliert nach unten führen. Beim Ausatmen hochziehen und langsam absenken. Schwung vermeiden."
         "Stuhlkniebeuge" -> "Vor einem stabilen Stuhl stehen. Hüfte nach hinten führen und kontrolliert hinsetzen. Beim Ausatmen aufstehen. Knie in Fußrichtung führen."
         "Rudern mit Band" -> "Band sicher vor dir befestigen. Mit aufrechtem Oberkörper die Ellbogen beim Ausatmen nach hinten führen. Langsam nachgeben. Schultern tief halten."
-        else -> return
+        else -> ""
     }
-    Block { Head(name); Text(guide) }
-}
