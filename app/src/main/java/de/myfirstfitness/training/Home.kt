@@ -326,12 +326,10 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             s.items("swimBlock").forEach { x ->
                                 Text(x.str("name")+" · "+stepLabel(x))
                                 if(x.intensityLabel().isNotEmpty()) Note(x.intensityLabel())
-                                Guide(x)
                             }
                         }
                         if(s.steps().isNotEmpty()) Block { s.steps().forEach { x ->
                             Text(x.str("name")+" · "+stepLabel(x))
-                            Guide(x)
                             if(x.intensityLabel().isNotEmpty()) Note(x.intensityLabel())
                         } }
                         if(s.hasSwim()) {
