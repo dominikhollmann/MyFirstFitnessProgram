@@ -112,6 +112,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val finished by TrainingService.finished.collectAsState()
     var page by rememberSaveable { mutableStateOf("Heute") }
     var detailOrigin by rememberSaveable { mutableStateOf("Heute") }
+    var justFinished by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(page) { if(page!="Training") justFinished=false }
     var settingsOrigin by rememberSaveable { mutableStateOf("Heute") }
     var day by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var selected by rememberSaveable { mutableStateOf("") }
@@ -167,7 +169,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
     LaunchedEffect(finished,db) {
         finished?.let { if(db.containsKey(it)) {
-            selected=it; page="Training"; TrainingService.finished.value=null
+            selected=it; page="Training"; justFinished=true; TrainingService.finished.value=null
         } }
     }
     fun afterLog() {
@@ -177,7 +179,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     val active=live
     val backPage=when(page) {
         "Google Drive",
-        "Erinnerungen","Pulse","Backup" -> "Einstellungen"
+        "Erinnerungen","Pulse","Backup","Karte" -> "Einstellungen"
         "Einstellungen" -> settingsOrigin
         "Training","Einheit","Nachtragen" -> detailOrigin
         else -> "Heute"
@@ -314,7 +316,8 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     "Erinnerungen" -> ReminderOptions(app,db)
                     "Pulse" -> PulseScreen(app,db)
                     "Backup" -> BackupScreen(app,db,mode)
-                    "Training" -> db[selected]?.let { Feedback(it,app,db,::afterLog) }
+                    "Karte" -> MapSettings()
+                    "Training" -> db[selected]?.let { key(selected) { Feedback(it,app,db,justFinished,::afterLog) } }
                     "Nachtragen" -> Manual(db,app,day,selected,::afterLog)
                     "Morgenbericht" -> Morning(db,app,today) { id ->
                         selected=id
