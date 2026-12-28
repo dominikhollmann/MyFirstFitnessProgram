@@ -50,10 +50,12 @@ fun readPlan(raw: String, current: JSONObject): JSONObject {
         LocalDate.parse(goal.getString("date"))
         p.put("goal", goal)
     }
+    if(p.has("packlisten")) p.packingTemplates()
     val ids = mutableSetOf<String>()
     val sessions = p.getJSONArray("sessions").rows()
     require(sessions.size <= 730)
     for (s in sessions) {
+        s.copyPackingTo(s)
         require(ids.add(s.id("id"))) { "Doppelte Einheit" }
         LocalDate.parse(s.getString("date"))
         val time = if (s.has("time")) LocalTime.parse(s.getString("time")).also { require(s.str("time").length==5) } else null

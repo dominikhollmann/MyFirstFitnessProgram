@@ -13,6 +13,21 @@ Die Liste `uebungen` in den Trainingsdaten enthält Definitionen mit stabiler ID
 - Unter `aendern` die vollständige Definition unter gleicher ID senden, ohne `leistungen`. Änderungen gelten für offene Einheiten. Bei Wechsel des Zieltyps alle betroffenen offenen Einheiten im selben Paket anpassen.
 - Unter `entfernen` nur IDs senden. Verweise aus offenen Einheiten vorher oder im selben Paket entfernen. Entfernte IDs bleiben für die Historie reserviert. Aufzeichnungen bewahren ihre ursprünglichen Anleitungen.
 
+## Packlisten
+
+Lies die Liste `packlisten` in den Trainingsdaten. Für dauerhafte Änderungen verwende im Änderungspaket das Objekt `packlisten` mit `neu`, `aendern` oder `entfernen`. Auch ohne Planänderung möglich. Vorhandene Gegenstände beibehalten, soweit nicht anders gewünscht. Unter `aendern` die vollständige Vorlage mit derselben ID angeben. Zum Entfernen IDs senden und Verweise in offenen Einheiten im selben Paket bereinigen.
+
+- Bis zu 50 Vorlagen mit eindeutiger `id` (1–80 Zeichen aus A–Z, a–z, 0–9, Bindestrich, Unterstrich), `name` und `dinge` (0–40 verschiedene Texte zu je höchstens 100 Zeichen). Leere Listen sind zulässig.
+- Optional `sport` für automatische Auswahl, zusätzlich `route` für eine spezielle Variante. Pro Kombination nur eine Vorlage. Die passende Route hat Vorrang vor der allgemeinen Sportvorlage. Verwende für Pendelfahrten ausdrücklich `"route":"Arbeitsweg"`. Für ein Radtraining auf dem Heimweg bei Bedarf die Trainingsvorlage explizit wählen.
+- Ohne `sport` ist die Vorlage nur über ihre ID wählbar. Ohne Auswahl in der Einheit kombiniert die App die passenden Vorlagen aller Sportblöcke. Das optionale Feld `packlisten` **in einer Einheit** ist eine Liste von IDs und ersetzt die automatische Auswahl. Eine leere Liste unterdrückt die Vorlagen. Beim Vereinsschwimmen die Schwimmvorlage mit dem Vereinszusatz kombinieren, z. B. `"packlisten":["schwimmen","verein"]`, sofern beide existieren.
+- Für einmalige Ergänzungen `"packExtras":["Banane","Ersatzschlauch"]` in der Einheit angeben. Bei Änderungen der Einheit beide optionalen Felder erhalten. Ausrüstung der Übungen sowie Trinkflasche bei `trinken` und Verpflegung bei `essen` kommen immer hinzu. Diese Intervalle lösen Ansagen aus und sind nicht für reine Packhinweise gedacht. Die App fasst gleiche Einträge pro Tag zusammen.
+
+Beispiel mit fiktiver Basis. Vor dem Schreiben immer die aktuelle Basis und die vollständige bestehende Vorlage aus den Trainingsdaten verwenden.
+
+```json
+{"version":2,"basis":"beispiel","packlisten":{"aendern":[{"id":"schwimmen","name":"Schwimmen","sport":"Schwimmen","dinge":["Badehose","Schwimmbrille","Handtuch","Pullbuoy"]}]}}
+```
+
 ## Einheiten
 
 - `neu` enthält Einheiten ohne ID. Mit `ref` optional innerhalb des Pakets auf sie verweisen. Die App vergibt dauerhafte IDs. `aendern` enthält vollständige Einheiten mit vorhandener `id`, ohne `status` und ohne `ref`. `entfernen` enthält IDs. Unveränderte Einheiten weglassen. Vergangene, ausgefallene, laufende und erledigte Einheiten sind gesperrt. Optional `ziel` mit `name` und `datum` setzen.

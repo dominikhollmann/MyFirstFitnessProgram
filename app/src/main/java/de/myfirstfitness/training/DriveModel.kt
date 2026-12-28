@@ -26,6 +26,7 @@ private fun JSONObject.prescription():JSONObject {
 
 internal fun JSONObject.driveSession():JSONObject {
     val out=safeFields("id route link")
+    copyPackingTo(out)
     for((from,to) in mapOf("title" to "titel","date" to "datum","time" to "zeit","period" to "tageszeit",
         "until" to "bis","block" to "block","after" to "nach","direct" to "direkt","gapMinutes" to "pauseMinuten",
         "occasion" to "anlass","remind" to "erinnerung","drink" to "trinken","food" to "essen"))

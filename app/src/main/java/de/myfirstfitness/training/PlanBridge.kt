@@ -87,7 +87,7 @@ internal fun Data.parseChange(raw:String,today:LocalDate):PlanChange {
     }
     val doc=JSONObject(raw)
     doc.num("version",2..2)
-    doc.only("version basis neu aendern entfernen ziel uebungen")
+    doc.only("version basis neu aendern entfernen ziel uebungen packlisten")
     require(doc.label("basis")==plan().revision()) { "Planstand veraltet. Trainingsdaten erneut lesen." }
     val old=plan().items("sessions").associateBy { it.str("id") }
     val catalog=library().associateBy { it.str("exercise") }.toMutableMap()
@@ -104,9 +104,10 @@ internal fun Data.parseChange(raw:String,today:LocalDate):PlanChange {
     for(e in edits) require(e.label("id") in old && !e.has("ref"))
     var totalLength=0L
     val sessions=(new+edits).map { s ->
-        s.only("link id ref datum titel zeit bis tageszeit block anlass nach direkt pauseMinuten route erinnerung trinken essen bloecke")
+        s.only("link id ref datum titel zeit bis tageszeit block anlass nach direkt pauseMinuten route erinnerung trinken essen bloecke packlisten packExtras")
         val o=JSONObject().put("id",s.label("id")).put("date",s.label("datum")).put("title",s.label("titel"))
         s.copyLinkTo(o)
+        s.copyPackingTo(o)
         for((a,b) in mapOf("zeit" to "time","bis" to "until","tageszeit" to "period","block" to "block","anlass" to "occasion","route" to "route"))
             if(s.has(a)) o.put(b,s.label(a))
         for((a,b) in mapOf("pauseMinuten" to "gapMinutes","erinnerung" to "remind","trinken" to "drink","essen" to "food"))
@@ -122,12 +123,14 @@ internal fun Data.parseChange(raw:String,today:LocalDate):PlanChange {
     val removed=if(doc.has("entfernen")) doc.getJSONArray("entfernen") else JSONArray()
     repeat(removed.length()) { require(removed.get(it) is String) }
     val delta=JSONObject().put("upsert",JSONArray(sessions)).put("remove",removed)
+    if(doc.has("packlisten")) delta.put("packlisten",plan().updatePacking(doc.getJSONObject("packlisten")))
     if(doc.has("ziel")) {
         val goal=doc.getJSONObject("ziel")
         goal.only("name datum")
         delta.put("goal",JSONObject().put("label",goal.label("name",50)).put("date",goal.label("datum")))
     }
     val result=applyPlanDelta(delta,today,changed.isNotEmpty()) ?: error("Keine Änderung enthalten.")
+    validatePacking(result,today)
     if(changed.isNotEmpty()) validateReferences(result,changed,today)
     return PlanChange(result,changed.values.toList())
 }
