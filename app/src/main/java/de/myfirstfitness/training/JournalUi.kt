@@ -71,7 +71,7 @@ import java.util.Locale
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
 }
 
-@Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,close:()->Unit) {
+@Composable fun Feedback(s:JSONObject,app:TrainingApp,db:Data,finished:Boolean,close:()->Unit) {
     var fit by rememberSaveable {mutableIntStateOf(s.optInt("fit"))}
     var knees by rememberSaveable {mutableIntStateOf(s.optInt("knees",if(s.manualSwim()) -1 else 0))}
     var note by rememberSaveable {mutableStateOf(s.str("note"))}
@@ -93,8 +93,45 @@ import java.util.Locale
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
     PageTitle(s.title())
+    val parts=rememberDetails(s,app)
+    val multi=s.bars().size>1 || parts.size>1
+    Note(s.str("date")+" · "+s.bars().joinToString(" → ")+
+        if(parts.isEmpty() || multi) " · "+s.recordedTime()+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "" else "")
+    val quick=finished && parts.isNotEmpty() && !ask && !editing && !s.withSwim()
+    @Composable fun submit() {
+        if(error.isNotBlank()) Notice("Änderung fehlgeschlagen",error)
+        if(ask && !decided) Note("Bitte eine Einheit oder „Ohne Plan“ auswählen.")
+        Primary(if(finished) "Rückmeldung speichern" else "Rückmeldung ändern",enabled=!ask || decided) {
+            if(corrected==null) {
+                error="Bitte Dauer und Strecke prüfen."
+                return@Primary
+            }
+            val assigned=choices.find { it.str("id")==planId }
+            val saved=corrected.copyJson().put("fit",fit.takeIf {it>0})
+                .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
+                .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan"))
+            app.put("log:"+s.str("id"),saved)
+            close()
+        }
+    }
+    @Composable fun response() {
+        Block {
+            Head("Deine Rückmeldung")
+            FitScore(fit){fit=it}
+            if(s.has("effort")) Note("Frühere Anstrengung · "+s.str("effort")+"/10")
+            Score("Kniebeschwerden",knees){knees=it}
+            OutlinedTextField(note,{note=it},label={Text("Notiz")},modifier=Modifier.fillMaxWidth())
+        }
+    }
+    parts.forEachIndexed { i,part ->
+        key(part.span.block,part.span.sport) {
+            var index by rememberSaveable { mutableIntStateOf(0) }
+            DetailSummary(s,part,part.windows.getOrNull(index),multi)
+            if(quick && i==0) { response(); submit() }
+            AnalysisPanel(part,index) { index=it }
+        }
+    }
     s.optJSONObject("heartRate")?.let { PulseReport(it) }
-    Note(s.str("date")+" · "+s.recordedTime()+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "")
     if(s.withSwim()) Block {
         Head("Schwimmen · vor dem Wechsel")
         SwimFields(swimMinutes,swimMeters,{swimMinutes=it},{swimMeters=it})
@@ -122,12 +159,6 @@ import java.util.Locale
             (it.optJSONObject("heartRate")?.let { rate -> " · Ø "+rate.str("avgBpm")+" bpm" } ?: ""))
     } }
     Block {
-        FitScore(fit){fit=it}
-        if(s.has("effort")) Note("Frühere Anstrengung · "+s.str("effort")+"/10")
-        Score("Kniebeschwerden",knees){knees=it}
-        OutlinedTextField(note,{note=it},label={Text("Notiz")},modifier=Modifier.fillMaxWidth())
-    }
-    Block {
         Head(if(ask) "War das dein geplantes Training?" else "Zuordnung")
         if(ask) Note(if(choices.size>1) "Mehrere Einheiten passen. Wähle eine aus." else
             "Aufgezeichnet · "+clock(s.optLong("elapsed"))+" min · "+s.distance())
@@ -142,20 +173,8 @@ import java.util.Locale
         val daily=planId.isEmpty() && (!ask || decided)
         FilterChip(selected=daily,onClick={planId="";decided=true},label={Text(if(daily)"✓ Ohne Plan" else "Ohne Plan")})
     }
-    if(error.isNotBlank()) Notice("Änderung fehlgeschlagen",error)
-    if(ask && !decided) Note("Bitte eine Einheit oder „Ohne Plan“ auswählen.")
-    Primary("Speichern",enabled=!ask || decided) {
-        if(corrected==null) {
-            error="Bitte Dauer und Strecke prüfen."
-            return@Primary
-        }
-        val assigned=choices.find { it.str("id")==planId }
-        val saved=corrected.copyJson().put("fit",fit.takeIf {it>0})
-            .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
-            .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan"))
-        app.put("log:"+s.str("id"),saved)
-        close()
-    }
+    if(!quick) response()
+    if(!quick) submit()
     TextButton(onClick={deleting=true},modifier=Modifier.fillMaxWidth()) {
         Text("Aufzeichnung löschen",color=MaterialTheme.colorScheme.error)
     }

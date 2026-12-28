@@ -20,6 +20,35 @@ class EnduranceExportTest {
     }
     private fun JSONObject.part()=items("activities").single().items("endurance").single()
 
+    @Test fun detailsShareWindowsAndRespectSportAndSectionDurations() {
+        val s=log(95).put("steps",JSONArray("""[{"name":"Locker","actual":15},{"name":"Tempo","actual":80}]"""))
+        val points=(0..95).map { point(it) }
+        val samples=(0..94).map { pulse(it,133) }
+        val run=s.detailParts(points,samples).single()
+        assertEquals(export(s,points,samples).part().getJSONArray("series").toString(),run.report.getJSONArray("series").toString())
+        assertEquals("03:20".removePrefix("0"),tempoText(run.windows.first().tempo,true))
+        assertEquals(5.0,run.windows.last().duration,0.0)
+        assertEquals(15L,run.phases.last().start)
+        assertEquals(95L,run.phases.last().end)
+        assertEquals(points[15].world(),run.location(15.0))
+        val bike=s.put("sport","Radfahren").detailParts(points,samples).single()
+        assertEquals("18,0",tempoText(bike.windows.first().tempo,false))
+    }
+
+    @Test fun detailMapDoesNotBridgeSignalLossOrGuessMissingData() {
+        val points=(0..15).map {point(it,null)}+(45..60).map {point(it,null)}
+        val part=log(60).detailParts(points,emptyList()).single()
+        assertNull(part.location(30.0))
+        assertTrue(part.windows.all { it.height==null && it.bpm==null && it.tempo==null })
+        assertTrue(part.report.items("splits").isEmpty())
+        assertTrue(log(60).detailParts(emptyList(),emptyList()).isEmpty())
+    }
+
+    @Test fun mapRequestsUseOutdoorWithoutTrackOrKeyInBaseAddress() {
+        assertEquals("https://api.maptiler.com/maps/outdoor-v4/256/1/1/0.png",Tile(1,1,0,false).address())
+        assertEquals("https://api.maptiler.com/maps/outdoor-v4-dark/256/1/1/0.png",Tile(1,1,0,true).address())
+    }
+
     @Test fun splitTimeSeriesAndPrivacy() {
         val log=log(215).apply { appendClock(start,0) }
         val doc=export(log,(0..215).map { point(it) },(0..214).map { pulse(it,if(it<200) 135 else 122) })

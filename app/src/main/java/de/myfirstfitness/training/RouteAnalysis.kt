@@ -64,7 +64,8 @@ private class Elevation {
     }
 }
 
-internal fun JSONObject.travel(points:List<Point>,durationMs:Long):List<Travel> {
+internal fun JSONObject.travel(points:List<Point>,durationMs:Long,
+    onEdge:((Travel,Point,Point)->Unit)?=null):List<Travel> {
     val anchors=items("routeClock").associate { it.optLong("stamp") to it.optLong("ms") }
     val start=optLong("started")
     // Legacy recordings have no pause offsets. Only use an unambiguous wall clock.
@@ -96,6 +97,7 @@ internal fun JSONObject.travel(points:List<Point>,durationMs:Long):List<Travel> 
                 if(from>=0 && to<=durationMs+1000 && from>=(result.lastOrNull()?.to ?: 0L)) {
                     val edge=Travel(from,to,distance.toDouble())
                     result.add(edge)
+                    onEdge?.invoke(edge,old,point)
                     elevation.add(edge,old.altitude,point.altitude)
                 } else elevation.finish()
             }

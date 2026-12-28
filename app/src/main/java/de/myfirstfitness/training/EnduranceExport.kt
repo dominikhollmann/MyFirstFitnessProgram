@@ -9,8 +9,8 @@ private val outdoor=setOf("Laufen","Radfahren","Wandern")
 private fun Double.tenth()=round(this*10)/10
 private fun List<Pulse>.averagePulse()=takeIf { size>=3 }?.map { it.bpm }?.average()?.roundToInt()
 
-private data class Span(val sport:String,val block:Int,val from:Long,val to:Long,val meters:Double)
-private fun JSONObject.spans():List<Span> {
+internal data class Span(val sport:String,val block:Int,val from:Long,val to:Long,val meters:Double)
+internal fun JSONObject.spans():List<Span> {
     val blocks=items("blockResults").ifEmpty { listOf(this) }
     var cursor=0L
     return blocks.map { part ->
@@ -120,7 +120,7 @@ private fun Span.recovery(values:List<Pulse>,ends:List<Long>):JSONArray {
     return result
 }
 
-private fun Span.analysis(raw:List<Travel>,samples:List<Pulse>,ends:List<Long>):JSONObject? {
+internal fun Span.analysis(raw:List<Travel>,samples:List<Pulse>,ends:List<Long>):JSONObject? {
     val values=samples.filter { it.elapsedMs in from until to }.sortedBy { it.elapsedMs }
     val track=raw.filter { it.from>=from && it.from<to && it.to<=to+1000 }
     if(track.isEmpty() && values.size<3) return null
