@@ -253,7 +253,6 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
 }
 
 @Composable fun Morning(db:Data,app:TrainingApp,today:LocalDate,manual:(String)->Unit) {
-    val yesterday=today.minusDays(1)
     val key="check:$today"
     val check=db[key] ?: JSONObject()
     val sessions=db.plan().onDay(today).map { db.resolveSession(it) }
@@ -293,25 +292,24 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
             TextButton(onClick={app.put("skip:"+s.str("id"),s)}) { Text("Ausgefallen") }
         }
     }
-    db.logs().filter { it.str("date")==yesterday.toString() && it.containsRun() }.forEach { log ->
-        key(log.str("id")) {
-            var knee by rememberSaveable { mutableIntStateOf(log.optInt("nextKnee",0)) }
+    var knees by rememberSaveable(key) { mutableStateOf(emptyMap<String,Int>()) }
+    val runs=db.morningRuns(today)
+    runs.forEach { log ->
+        val id=log.str("id")
+        key(id) {
             Block {
-                Score("Knie nach "+log.title(),knee){knee=it}
-                TextButton(enabled=knee>=0,onClick={app.put("log:"+log.str("id"),log.copyJson().put("nextKnee",knee))}) {Text("Rückmeldung speichern")}
+                Score("Knie nach "+log.title(),knees[id] ?: log.optInt("nextKnee",0)) { knees=knees+(id to it) }
             }
         }
     }
     Block {
         Head("Wie fühlst du dich?")
-        val values=remember { mutableStateMapOf<String,Int>() }
+        var values by rememberSaveable(key) { mutableStateOf(emptyMap<String,Int>()) }
         listOf("Müdigkeit","Muskelkater","Motivation","Beschwerden").forEach { name ->
-            Score(name,values[name] ?: check.optInt(name,-1)) {values[name]=it}
+            Score(name,values[name] ?: check.optInt(name,-1)) { values=values+(name to it) }
         }
         Primary(if(db.containsKey(key))"Tagescheck aktualisieren" else "Tagescheck speichern") {
-            val c=check.copyJson()
-            values.forEach { (k,v)->c.put(k,v) }
-            app.put(key,c)
+            app.saveMorning(today,values,runs.associate { it.str("id") to knees[it.str("id")] })
         }
     }
 }

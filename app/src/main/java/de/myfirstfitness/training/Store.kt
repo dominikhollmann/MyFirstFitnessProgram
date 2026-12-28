@@ -78,6 +78,18 @@ class TrainingApp : Application() {
         scope.launch { journal.save(record) }
     }
 
+    fun saveMorning(today:LocalDate,values:Map<String,Int>,knees:Map<String,Int?>) {
+        scope.launch {
+            db.withTransaction {
+                val keys=listOf("check:$today")+knees.keys.map { "log:$it" }
+                val current=keys.mapNotNull { key -> journal.get(key)?.let { key to JSONObject(it) } }.toMap()
+                current.morningUpdates(today,values,knees).forEach { (key,row) ->
+                    journal.save(Entry(key,row.toString()))
+                }
+            }
+        }
+    }
+
     suspend fun erase(id:String, active:Boolean=false) {
         db.withTransaction {
             val key=if(active) "active" else "log:$id"
@@ -95,6 +107,25 @@ class TrainingApp : Application() {
 
 typealias Data = Map<String, JSONObject>
 fun Context.training() = applicationContext as TrainingApp
+internal fun Data.morningRuns(today:LocalDate):List<JSONObject> {
+    val yesterday=today.minusDays(1).toString()
+    return logs().filter { it.str("date")==yesterday && it.containsRun() }
+}
+
+internal fun Data.morningUpdates(today:LocalDate,values:Map<String,Int>,knees:Map<String,Int?>):Data {
+    val key="check:$today"
+    val check=get(key)?.copyJson() ?: JSONObject()
+    values.forEach { (name,value) -> check.put(name,value) }
+    val updates=mutableMapOf(key to check)
+    for(log in morningRuns(today)) {
+        val id=log.str("id")
+        if(id !in knees) continue
+        val score=knees[id] ?: log.optInt("nextKnee",0)
+        if(log.optInt("nextKnee",-1)!=score) updates["log:$id"]=log.copyJson().put("nextKnee",score)
+    }
+    return updates
+}
+
 fun Data.plan() = get("plan") ?: JSONObject()
 fun Data.logs() = filterKeys { it.startsWith("log:") }.values.sortedByDescending { it.optLong("started") }
 fun newLog(s: JSONObject, day: LocalDate = LocalDate.now()): JSONObject =
