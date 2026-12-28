@@ -54,3 +54,17 @@ internal fun planSets(steps:List<JSONObject>):List<PlanSet> = buildList {
         i+=set.count*set.steps.size-(if(set.betweenOnly) 1 else 0)
     }
 }
+
+// Use the original plan. Active steps acquire measurements and may be swapped during a set.
+internal fun JSONObject.roundLabels():List<String?> {
+    val planned=optJSONObject("source")?.steps() ?: return emptyList()
+    return buildList {
+        for(set in planSets(planned)) {
+            repeat(set.count) { round ->
+                val label=if(set.count>1) "Runde ${round+1} von ${set.count}" else null
+                val skipRest=set.betweenOnly && round==set.count-1
+                repeat(set.steps.size-(if(skipRest) 1 else 0)) { add(label) }
+            }
+        }
+    }
+}

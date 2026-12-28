@@ -149,6 +149,8 @@ class TrainingService : Service(), LocationListener {
         })) + target)
     }
 
+    private var rounds:List<String?> = emptyList()
+
     private fun notice(s: JSONObject): Notification {
         val paused = s.optBoolean("paused")
         val cmd = if(preparing) "startNow" else if (paused) "resume" else "pause"
@@ -163,6 +165,7 @@ class TrainingService : Service(), LocationListener {
                 if(s.has("pulseBpm") && !paused) " · "+s.str("pulseBpm")+" bpm" else "")
             .setOnlyAlertOnce(true).setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags))
+        if(!preparing) rounds.getOrNull(s.optInt("index"))?.let { builder.setSubText(it) }
         if(preparing) builder.setContentTitle("Training vorbereiten").setContentText("Warte auf Sensorsignal · "+s.title())
         val label=if(preparing) "Sofort starten" else if(paused) "Fortsetzen" else "Pause"
         if(!s.optBoolean("complete")) builder.addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,label,intent).build())
@@ -172,6 +175,7 @@ class TrainingService : Service(), LocationListener {
     @SuppressLint("MissingPermission")
     private fun begin(s: JSONObject) {
         current = s
+        rounds=s.roundLabels()
         resetSpeed(s)
         s.remove("pulseBpm")
         s.remove("pulseState")
