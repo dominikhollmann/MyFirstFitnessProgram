@@ -39,6 +39,18 @@ Optional genau eine `intensitaet` ergänzen. Keine parallelen Zielbereiche angeb
 
 `sessions` enthält Einheiten mit Status. In `activities` stehen gemeinsame Bewertungen, Notizen und Gesamtwerte. `bloecke` enthält aufgezeichnete Teilzeiten, Strecken und verfügbare Pulszusammenfassungen inklusive Wechsel. `steps` enthält tatsächliche Werte in `actual` (Sekunden), `actualMeters`, `actualReps` sowie ggf. `heartRate`. Blockindex und Sportart zusammen auswerten. Gesamtwerte enthalten nachgetragene Schwimmwerte bereits. Fehlende Messungen niemals als Null interpretieren.
 
+### Ausdauer und Verlauf
+
+Die folgenden Angaben dienen nur der Auswertung. Sie gehören nicht ins Änderungspaket. Die Detailansicht reicht von heute bis einschließlich vor 28 Tagen.
+
+- `activities[].endurance` enthält pro aufgezeichnetem Lauf-, Rad- oder Wanderblock eine Auswertung. Alle Zeiten beziehen sich auf aktive Sekunden seit Blockbeginn. Manuelle Nachträge und Schwimmen erhalten keine künstlichen Messreihen.
+- `series` enthält bis zu 30 Sekunden lange Fenster in der Reihenfolge von `seriesColumns`. Fehlende Fenster und `null` bedeuten unbekannt. Die Spalten sind Start, Dauer, mittlerer Puls (mindestens drei Messungen), erfasste Meter, km/h, Aufstieg und Abstieg in Metern, vorzeichenbehaftete mittlere Steigung in Prozent und durch Bewegung abgedeckte Sekunden. Bei Lücken ist die Strecke ggf. unvollständig. Vergleiche Tempo und Puls möglichst bei ähnlicher Steigung. Höhenwerte sind geglättete Schätzungen. Bei kurzen Strecken oder unzureichender Abdeckung fehlt die Steigung.
+- `ascentM`, `descentM` und `elevationCoveredM` gelten für den ganzen Block mit auswertbarer Höhe. Bei mehreren Blöcken die Höhenmeter einmal pro Block summieren.
+- `splits` enthält je Kilometer die aktive Zeit in Sekunden und ggf. den Durchschnittspuls. Der letzte Eintrag kann kürzer sein, siehe `meters`. Bei größeren Lücken fehlen Zwischenzeiten. `steps[].speedSeconds` enthält geschätzte Sekunden unterhalb, innerhalb und oberhalb der Zielgeschwindigkeit in dieser Reihenfolge. Eine höhere Geschwindigkeit bedeutet eine kürzere Pace. Grundlage ist die gemessene Bewegung, die Live-Anzeige kann abweichen.
+- `recovery` vergleicht den mittleren Puls der letzten zehn Sekunden am Abschnittsende (`atSecond`, `baselineBpm`) mit den entsprechenden Fenstern 60 bzw. 120 Sekunden später. Positive `drop60Bpm` oder `drop120Bpm` bedeuten einen Rückgang. Ohne nutzbares Abschnittsende dient das höchste Zehnsekundenmittel als Ausgangspunkt (`reference` ist dann `peak` statt `stepEnd`). Nur bei tatsächlich nachlassender Belastung als Erholung deuten, den folgenden Abschnitt und das Tempo beachten. Nach Aufzeichnungsende gibt es keine Messung.
+- `older` gruppiert ältere Aktivitäten nach Wochenbeginn (Montag) und Sportart. Für die Woche am Übergang die jüngeren Aktivitäten ergänzen. `kneeHistory` führt Knieangaben am Trainingstag und spätere Rückmeldung (`nextKnee`) beim ursprünglichen Training zusammen. Diese Angaben überschneiden sich mit `activities`. `olderDailySymptoms` enthält allgemeine Beschwerden aus älteren Tageschecks, die auch andere Ursachen haben können.
+- `enduranceTruncated` zeigt an, dass Details wegen des Dokumentlimits entfallen sind. Die jüngsten Aufzeichnungen haben Vorrang. GPS-Koordinaten, absolute Höhen und einzelne Pulsmessungen bleiben lokal.
+
 ## Abschlussprüfung
 
 Im selben Verzeichnis wie `validate.py` muss `schema.json` liegen. Mit `python validate.py aenderungen.json --daten trainingsdaten.json` den fertigen Vorschlag prüfen. Nur Exitcode 0 mit erfolgreichem Planabgleich erlaubt das Schreiben. `--nur-format` dient ausschließlich zum Testen einzelner Beispiele.

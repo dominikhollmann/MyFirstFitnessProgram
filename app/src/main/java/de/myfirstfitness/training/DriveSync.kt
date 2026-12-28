@@ -253,7 +253,7 @@ class DriveWorker(private val ctx:Context,params:WorkerParameters):CoroutineWork
                     val snapshot=app.snapshot()
                     schedule(ctx,snapshot.plan(),snapshot["reminders"] ?: JSONObject())
                 }
-                val text=app.snapshot().driveSummary(LocalDate.now(),message).toString()
+                val text=app.snapshot().withEndurance(LocalDate.now(),message,app.journal::route,app.journal::pulses).toString()
                 if(text.length>=950000) throw SyncProblem("Trainingsdaten zu groß für ein Dokument")
                 val target=docs.call("/$output")
                 docs.checkPrivate(output)

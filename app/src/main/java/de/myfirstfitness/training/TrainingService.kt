@@ -436,7 +436,11 @@ class TrainingService : Service(), LocationListener {
                 message?.let(::say)
             }
         }
-        if(old==null) previous=p else {
+        if(old==null) {
+            // Local clock alignment only. Never connect points across pauses or signal loss.
+            s.appendClock(point.stamp,p.elapsedRealtimeNanos/1_000_000-anchor)
+            previous=p
+        } else {
             val dist=p.distanceTo(old)
             val delta=(p.elapsedRealtimeNanos-old.elapsedRealtimeNanos)/1e9
             when(movement(dist,delta,p.accuracy,old.accuracy,point.speed)) {

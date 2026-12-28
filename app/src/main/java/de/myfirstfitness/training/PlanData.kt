@@ -37,8 +37,10 @@ private fun JSONObject.fields(names:String):JSONObject = JSONObject().also { out
         }
     }
 }
+internal fun detailStart(today:LocalDate)=today.minusDays(28).toString()
+
 internal fun Data.trainingContext(today:LocalDate):JSONObject {
-    val start=today.minusDays(28).toString()
+    val start=detailStart(today)
     val history=logs()
     val done=history.map { it.str("planId") }.toSet()
     val sessions=plan().items("sessions").filter { it.str("date")>=start }.map {
@@ -55,20 +57,30 @@ internal fun Data.trainingContext(today:LocalDate):JSONObject {
             .put("heartRate",log.optJSONObject("heartRate")?.fields("avgBpm maxBpm measuredSeconds belowSeconds inTargetSeconds aboveSeconds"))
             .put("bloecke",JSONArray(log.results().map { it.publicMetrics() }))
             .put("status",status(log)).put("steps",JSONArray(log.steps().map {
-                it.fields("name actual actualMeters actualReps low high exercise sport blockIndex")
+                it.fields("name actual actualMeters actualReps low high minMps maxMps exercise sport blockIndex")
                     .put("heartRate",it.publicMetrics().optJSONObject("heartRate"))
             }))
     }
-    val older=history.filter { it.str("date")<start }.flatMap { it.statsParts() }.groupBy { it.str("sport") }.map { (sport,logs)->
-        JSONObject().put("sport",sport).put("count",logs.size).put("seconds",logs.filter { it.has("elapsed") }.takeIf { it.isNotEmpty() }?.sumOf { it.getLong("elapsed") })
-            .put("meters",logs.filter { it.has("meters") }.takeIf { it.isNotEmpty() }?.sumOf { it.optLong("meters") })
-    }
+    val older=history.filter { it.str("date")<start && runCatching { LocalDate.parse(it.str("date")) }.isSuccess }
+        .groupBy { LocalDate.parse(it.str("date")).with(java.time.DayOfWeek.MONDAY) }
+        .toSortedMap(reverseOrder()).flatMap { (week,entries) ->
+            entries.flatMap { it.statsParts() }.groupBy { it.str("sport") }.map { (sport,parts) ->
+                JSONObject().put("weekStart",week.toString()).put("sport",sport).put("count",parts.size)
+                    .put("seconds",parts.filter { it.has("elapsed") }.takeIf { it.isNotEmpty() }?.sumOf { it.optLong("elapsed") })
+                    .put("meters",parts.filter { it.has("meters") }.takeIf { it.isNotEmpty() }?.sumOf { it.optLong("meters") })
+            }
+        }
+    val kneeHistory=history.filter { it.has("knees") || it.has("nextKnee") }
+        .map { it.fields("date sport knees nextKnee") }
+    val dailySymptoms=filterKeys { it.startsWith("check:") && it.substringAfter(":")<start }
+        .mapNotNull { (key,value) -> (value.opt("Beschwerden") as? Number)?.let { key.substringAfter(":") to it } }.toMap()
     val checks=filterKeys { it.startsWith("check:") && it.substringAfter(":")>=start }.mapValues {
         it.value.fields("Müdigkeit Muskelkater Motivation Beschwerden")
     }
     return JSONObject().put("today",today.toString()).put("offlineSwim",true).put("sessions",JSONArray(sessions))
         .put("goal",plan().optJSONObject("goal")?.fields("label date"))
         .put("activities",JSONArray(recent)).put("older",JSONArray(older)).put("checks",JSONObject(checks))
+        .put("kneeHistory",JSONArray(kneeHistory)).put("olderDailySymptoms",JSONObject(dailySymptoms))
         .put("openCount",unconfirmed(today).size)
 }
 
