@@ -52,6 +52,7 @@ import org.json.JSONObject
     val color=LocalBrand.current.sport(sport)
     val accent=if(rest) LocalBrand.current.accent else color
     val title=m?.title ?: if(rest) "Satzpause" else strength!!.str("name")
+    val round=remember(s.str("id")) { s.roundLabels() }.getOrNull(index)
     val section=m?.section ?: "Abschnitt ${index+1} von ${steps.size}"
     var swap by remember(index) { mutableStateOf(false) }
     var locked by rememberSaveable { mutableStateOf(false) }
@@ -74,8 +75,13 @@ import org.json.JSONObject
                 }
                 Column(Modifier.padding(start=12.dp).weight(1f)) {
                     Text(title,style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-                    Text((if(paused) "Pausiert · " else "")+section,style=MaterialTheme.typography.bodyMedium,
-                        color=if(paused) LocalBrand.current.warning else LocalBrand.current.muted,maxLines=1)
+                    val progress=when {
+                        round==null -> section
+                        paused -> round
+                        else -> "$round · Abschnitt ${index+1}/${steps.size}"
+                    }
+                    Text((if(paused) "Pausiert · " else "")+progress,style=MaterialTheme.typography.bodyMedium,
+                        color=if(paused) LocalBrand.current.warning else LocalBrand.current.muted,maxLines=2)
                 }
                 if(!locked) Box {
                     IconButton(onClick={menu=true}) { Icon(Icons.Rounded.MoreVert,"Trainingsmenü") }

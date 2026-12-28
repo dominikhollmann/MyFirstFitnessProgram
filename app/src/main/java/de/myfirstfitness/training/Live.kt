@@ -31,6 +31,7 @@ import java.util.Locale
     var confirm by remember { mutableStateOf(false) }
     var choose by remember(s.optInt("index")) { mutableStateOf(false) }
     val x=s.currentStep()
+    val round=remember(s.str("id")) { s.roundLabels() }.getOrNull(s.optInt("index"))
     val paused=s.optBoolean("paused")
     val done=s.optBoolean("complete")
     PageTitle(s.title())
@@ -55,8 +56,9 @@ import java.util.Locale
         Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(when {
                 done -> "Alle Abschnitte abgeschlossen"
-                paused -> "Pausiert"
+                paused -> if(round==null) "Pausiert" else "Pausiert · $round"
                 x==null -> "Freies Training"
+                round!=null -> "$round · Abschnitt ${s.optInt("index")+1}/${s.steps().size}"
                 else -> "Abschnitt "+(s.optInt("index")+1)+" / "+s.steps().size
             },color=accent)
             if(x!=null) Head(x.str("name"))
