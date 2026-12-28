@@ -29,6 +29,41 @@ class PlanTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             self.verify()
 
+    def test_pack_templates(self):
+        self.state["packlisten"] = [dict(id="lauf", name="Lauf", sport="Laufen", dinge=["Schuhe"])]
+        self.plan = dict(version=2, basis="initial", packlisten=dict(aendern=[
+            dict(id="lauf", name="Lauf", sport="Laufen", dinge=["Schuhe", "Licht"])]))
+        self.verify()
+        self.assertEqual(["Schuhe"], self.state["packlisten"][0]["dinge"])
+        self.plan["packlisten"]["aendern"][0]["dinge"].append(" licht ")
+        self.rejected("Doppelter")
+
+    def test_pack_references(self):
+        self.state["packlisten"] = []
+        self.plan["packlisten"] = dict(neu=[dict(id="rad", name="Rad", sport="Radfahren",
+                                                  route="Arbeitsweg", dinge=[])])
+        self.plan["neu"][0].update(packlisten=["rad"], packExtras=["Essen"])
+        self.verify()
+        self.plan["neu"][0]["packlisten"] = ["fehlt"]
+        self.rejected("unbekannte Packliste")
+
+    def test_pack_remove_protected(self):
+        self.state["packlisten"] = [dict(id="extra", name="Band", dinge=["Band"])]
+        self.current.update(packlisten=["extra"])
+        self.plan = dict(version=2, basis="initial", packlisten=dict(entfernen=["extra"]))
+        self.rejected("unbekannte Packliste")
+        self.current["status"] = "erfasst"
+        self.verify()
+
+    def test_pack_rules(self):
+        self.state["packlisten"] = [dict(id="rad", name="Rad", sport="Radfahren", dinge=[])]
+        self.plan["packlisten"] = dict(neu=[dict(id="rad2", name="Rad 2", sport="Radfahren", dinge=[])])
+        self.rejected("Mehrere Packlisten")
+        self.plan["packlisten"]["neu"][0]["route"] = "Arbeitsweg"
+        self.verify()
+        del self.plan["packlisten"]["neu"][0]["sport"]
+        self.rejected("ohne Sportart")
+
     def test_links(self):
         self.plan["neu"][0]["link"] = "https://example.org/training"
         self.plan["uebungen"]["neu"][0]["link"] = "https://youtu.be/example"

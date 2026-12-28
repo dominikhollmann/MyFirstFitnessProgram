@@ -58,7 +58,7 @@ def validate(value, schema, state=None):
         elif kind == "string":
             check(type(v) is str and 0 < len(v.encode("utf-16-le")) // 2 <= rule.get("maxLength", 100)
                   and re.search(rule["pattern"], v), path)
-            if path.endswith(".link"):
+            if path.endswith(".link") or rule is schema["$defs"].get("packId"):
                 check(re.fullmatch(rule["pattern"], v), path)
             if rule.get("format") == "date":
                 check(date.fromisoformat(v).isoformat() == v, path)
@@ -69,13 +69,25 @@ def validate(value, schema, state=None):
 
     visit(value, schema, "$")
     catalog = value.get("uebungen", {})
+    packs = value.get("packlisten", {})
+    if "packlisten" in value:
+        check(any(packs.values()), "Leere Packlistenänderung")
     check(any(value.get(k) for k in ("neu", "aendern", "entfernen", "ziel"))
-          or any(catalog.values()), "Keine Änderung")
-    for scope in (value, catalog):
+          or any(catalog.values()) or any(packs.values()), "Keine Änderung")
+    for scope in (value, catalog, packs):
         ids = scope.get("entfernen", []) + [x["id"] for x in scope.get("aendern", [])]
-        if scope is catalog:
-            ids.extend(x["id"] for x in catalog.get("neu", []))
+        if scope is not value:
+            ids.extend(x["id"] for x in scope.get("neu", []))
         check(len(set(ids)) == len(ids), "Doppelte ID")
+    for op in ("neu", "aendern"):
+        for item in packs.get(op, []):
+            check("route" not in item or "sport" in item, "Packlistenroute ohne Sportart")
+            check_items(item["dinge"])
+        for session in value.get(op, []):
+            keys = session.get("packlisten", [])
+            check(len(set(keys)) == len(keys), "Doppelte Packlisten-ID")
+            check(not set(keys).intersection(packs.get("entfernen", [])), "Verweis auf entfernte Packliste")
+            check_items(session.get("packExtras", []))
     if state is not None:
         check_state(value, state)
     else:
@@ -142,10 +154,34 @@ def indexed(state, field):
     return result
 
 
+def check_items(items):
+    check(len({item.strip().lower() for item in items}) == len(items), "Doppelter Packlisteneintrag")
+
+
+def check_packing(change, state):
+    delta = change.get("packlisten", {})
+    if not delta and "packlisten" not in state:
+        return {}
+    templates = indexed(state, "packlisten")
+    for key in delta.get("entfernen", []):
+        check(key in templates, "Unbekannte Packliste " + key)
+        del templates[key]
+    for op in ("neu", "aendern"):
+        for item in delta.get(op, []):
+            key = item["id"]
+            check((key in templates) == (op == "aendern"), f"packlisten.{op} hat eine unpassende ID {key}")
+            templates[key] = item
+    check(len(templates) <= 50, "Zu viele Packlisten")
+    rules = [(t["sport"], t.get("route")) for t in templates.values() if "sport" in t]
+    check(len(rules) == len(set(rules)), "Mehrere Packlisten für dieselbe Sportart und Route")
+    return templates
+
+
 def check_state(change, state):
     check(isinstance(state, dict) and state.get("version") == 2, "Trainingsdaten in Version 2 erforderlich")
     check(state.get("basis") == change["basis"], "Planstand veraltet. Trainingsdaten neu lesen.")
     today = date.fromisoformat(state["today"]).isoformat()
+    templates = check_packing(change, state)
     library = indexed(state, "uebungen")
     sessions = indexed(state, "sessions")
     catalog = change.get("uebungen", {})
@@ -184,6 +220,8 @@ def check_state(change, state):
         if key not in locked:
             check(s["datum"] >= today, path + " liegt in der Vergangenheit")
             check_session(s, library, path)
+            for template in s.get("packlisten", []):
+                check(template in templates, f"{path} verweist auf unbekannte Packliste {template}")
         current = key
         seen = {key}
         while "nach" in s:

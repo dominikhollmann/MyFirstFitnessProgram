@@ -54,6 +54,7 @@ internal fun Data.driveSummary(today:LocalDate,status:String):JSONObject {
         e.definition().put("leistungen",JSONArray(performances(e).take(12)))
     }
     return context.put("basis",plan().revision()).put("status",status)
+        .put("packlisten",JSONArray(plan().packingTemplates()))
         .put("uebungen",JSONArray(catalog)).put("version",2)
 }
 internal fun documentText(doc:JSONObject):String {

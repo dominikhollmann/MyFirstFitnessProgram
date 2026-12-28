@@ -264,21 +264,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
             Text(it.slot()+" · "+it.title())
             db.timing(it).label.takeIf(String::isNotBlank)?.let { hint -> Note(hint) }
         }
-        val packing=buildSet {
-            for(s in sessions) {
-                (s.items("swimBlock")+s.steps()).forEach { addAll(it.words("equipment")) }
-                if(s.has("food")) add("Verpflegung")
-                if(s.has("drink")) add("Trinkflasche")
-                s.bars().forEach {
-                    when(it) {
-                        "Radfahren" -> add("Helm und Radlicht")
-                        "Laufen" -> add("Laufschuhe")
-                        "Schwimmen" -> add("Schwimmbrille und Handtuch")
-                        "Krafttraining" -> if(s.steps().any { x-> x.str("name").contains("Band") }) add("Theraband")
-                    }
-                }
-            }
-        }
+        val packing=db.plan().packingFor(sessions)
         if(packing.isNotEmpty()) { Head("Packliste");packing.forEach { Text("• $it") } }
     }
     db.unconfirmed(today).forEach { s ->

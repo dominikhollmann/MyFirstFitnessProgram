@@ -94,6 +94,37 @@
       },
       "required": [],
       "additionalProperties": false
+    },
+    "packlisten": {
+      "type": "object",
+      "properties": {
+        "neu": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packTemplate"
+          },
+          "maxItems": 50,
+          "minItems": 0
+        },
+        "aendern": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packTemplate"
+          },
+          "maxItems": 50,
+          "minItems": 0
+        },
+        "entfernen": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packId"
+          },
+          "maxItems": 50,
+          "minItems": 0
+        }
+      },
+      "required": [],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -244,6 +275,17 @@
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "packlisten": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packId"
+          },
+          "maxItems": 50,
+          "minItems": 0
+        },
+        "packExtras": {
+          "$ref": "#/$defs/packItems"
         }
       },
       "required": [
@@ -351,6 +393,17 @@
         },
         "link": {
           "$ref": "#/$defs/link"
+        },
+        "packlisten": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packId"
+          },
+          "maxItems": 50,
+          "minItems": 0
+        },
+        "packExtras": {
+          "$ref": "#/$defs/packItems"
         }
       },
       "required": [
@@ -806,6 +859,65 @@
       "minLength": 1,
       "maxLength": 2048,
       "pattern": "^https://(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}(?:[/?](?:[a-zA-Z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*)?(?:#(?:[a-zA-Z0-9._~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})*)?$"
+    },
+    "packId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$",
+      "maxLength": 80,
+      "minLength": 1
+    },
+    "packItems": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "maxItems": 40,
+      "minItems": 0
+    },
+    "packTemplate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/packId"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sport": {
+          "enum": [
+            "Radfahren",
+            "Laufen",
+            "Schwimmen",
+            "Krafttraining",
+            "Bouldern",
+            "Wandern",
+            "Sonstiges"
+          ]
+        },
+        "route": {
+          "enum": [
+            "Frei",
+            "Hin und zurück",
+            "Arbeitsweg",
+            "Festes Ziel"
+          ]
+        },
+        "dinge": {
+          "$ref": "#/$defs/packItems"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "dinge"
+      ],
+      "additionalProperties": false
     }
   }
 }

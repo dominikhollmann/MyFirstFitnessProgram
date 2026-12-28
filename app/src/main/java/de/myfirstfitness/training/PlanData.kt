@@ -90,7 +90,7 @@ internal fun Data.applyPlanDelta(answer:JSONObject,today:LocalDate,catalogChange
     val updates=answer.getJSONArray("upsert").rows()
     val deleted=answer.getJSONArray("remove")
     val goal=answer.optJSONObject("goal")
-    if(updates.isEmpty() && deleted.length()==0 && goal==null && !catalogChange) return null
+    if(updates.isEmpty() && deleted.length()==0 && goal==null && !catalogChange && !answer.has("packlisten")) return null
     val entries=current.items("sessions").associateBy { it.str("id") }.toMutableMap()
     val seen=mutableSetOf<String>()
     val locked=logs().map { it.str("planId") }.toSet()+get("active")?.str("planId")
@@ -117,6 +117,7 @@ internal fun Data.applyPlanDelta(answer:JSONObject,today:LocalDate,catalogChange
     }
     val result=JSONObject().put("schemaVersion",1).put("basePlanId",current.optString("proposalId","initial"))
         .put("proposalId","ai-"+UUID.randomUUID()).put("sessions",JSONArray(entries.values.toList()))
+    result.put("packlisten",answer.optJSONArray("packlisten") ?: current.optJSONArray("packlisten"))
     if(goal!=null) result.put("config",JSONObject().put("goal",goal.fields("label date")))
     return readPlan(result.toString(),current)
 }
