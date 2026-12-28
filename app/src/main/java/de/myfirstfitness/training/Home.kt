@@ -297,13 +297,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         if(s.withSwim()) Block {
                             Head("Schwimmen · ohne Aufzeichnung")
                             Note("Starte den Wechsel erst nach dem Schwimmen. Zeit und Strecke kannst du am Ende ergänzen.")
-                            s.items("swimBlock").forEach { x ->
-                                PlanStep(x)
-                            }
+                            PlanSteps(s.items("swimBlock"))
                         }
-                        if(s.steps().isNotEmpty()) Block { s.steps().forEach { x ->
-                            PlanStep(x)
-                        } }
+                        if(s.steps().isNotEmpty()) Block { PlanSteps(s.steps()) }
                         if(s.hasSwim()) {
                             if(s.str("date")<=today.toString()) Primary("Als erledigt markieren") {
                                 day=s.str("date"); page="Nachtragen"
