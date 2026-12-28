@@ -1,0 +1,56 @@
+package de.myfirstfitness.training
+
+import org.json.JSONObject
+
+internal data class PlanSet(val steps:List<JSONObject>,val count:Int,val betweenOnly:Boolean=false) {
+    val compact get()=count>1 && (steps.size==1 || steps.size==2 && steps.last().plainRest())
+    fun heading():String {
+        if(!compact) return "$count Runden"
+        val x=steps.first()
+        val target=if(x.has("seconds")) duration(x.getLong("seconds")) else stepLabel(x)
+        val pause=steps.getOrNull(1)?.let { duration(it.getLong("seconds")) }
+        return "$count × $target"+when {
+            pause==null -> ""
+            betweenOnly -> " · $pause Pause dazwischen"
+            else -> " + $pause Pause"
+        }
+    }
+}
+
+private fun JSONObject.plainRest()=has("seconds") && (optBoolean("rest") || str("name")=="Pause") &&
+    !has("link") && !has("exercise") && !has("cue") && intensityLabel().isEmpty()
+
+// Imports and existing plans both store expanded steps. Only fold exact consecutive copies for display.
+internal fun planSets(steps:List<JSONObject>):List<PlanSet> = buildList {
+    val keys=steps.map { it.toString() }
+    var i=0
+    while(i<steps.size) {
+        val first=steps[i]
+        var set=PlanSet(listOf(first),1)
+        if(!first.optBoolean("transition") && !first.plainRest()) {
+            for(width in 1..(steps.size-i)/2) {
+                val last=steps[i+width-1]
+                if(last.optBoolean("transition") || last.str("blockIndex")!=first.str("blockIndex") ||
+                    last.str("sport")!=first.str("sport")) break
+                if(keys[i]!=keys[i+width]) continue
+                var n=1
+                while(i+(n+1)*width<=steps.size &&
+                    (0 until width).all { k -> keys[i+k]==keys[i+n*width+k] }) n++
+                if(n>1) {
+                    set=PlanSet(steps.subList(i,i+width),n)
+                    break
+                }
+            }
+            // Some plans put the rest only between repetitions, with no trailing pause.
+            val next=i+set.count*set.steps.size
+            if((set.count==1 || set.steps.size==2) && steps.getOrNull(i+1)?.plainRest()==true) {
+                val extra=if(set.count==1) i+2 else next
+                if(keys.getOrNull(extra)==keys[i] && steps.getOrNull(extra+1)?.plainRest()!=true) {
+                    set=PlanSet(steps.subList(i,i+2),set.count+1,true)
+                }
+            }
+        }
+        add(set)
+        i+=set.count*set.steps.size-(if(set.betweenOnly) 1 else 0)
+    }
+}

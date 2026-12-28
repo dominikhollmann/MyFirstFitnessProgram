@@ -44,7 +44,32 @@ internal fun JSONObject.copyLinkTo(target:JSONObject) {
     }
 }
 
-@Composable internal fun PlanStep(x:JSONObject) {
+@Composable internal fun PlanSteps(steps:List<JSONObject>) {
+    planSets(steps).forEachIndexed { index,set ->
+        if(index>0) HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.45f))
+        if(set.compact) {
+            val x=set.steps.first()
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SetHeading(set.heading())
+                    Text(x.str("name"))
+                    x.intensityLabel().takeIf { it.isNotBlank() }?.let { Note(it) }
+                }
+                GuideLink(x,compact=true)
+            }
+        } else {
+            if(set.count>1) SetHeading(set.heading())
+            set.steps.forEach { PlanStep(it) }
+        }
+    }
+}
+
+@Composable private fun SetHeading(label:String) {
+    Text(label,style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary,
+        fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+}
+
+@Composable private fun PlanStep(x:JSONObject) {
     Row(verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(x.str("name")+" · "+stepLabel(x))
