@@ -38,7 +38,7 @@ def verified(api, repo, sha):
             if job["conclusion"] != "success":
                 return False
             checkout = [s["name"] for s in job["steps"] if s["conclusion"] == "success"
-                        and re.fullmatch(r"Checkout [0-9a-f]{40}", s["name"])]
+                        and re.fullmatch(r"Checkout [0-9a-f]{40}(?:[0-9a-f]{24})?", s["name"])]
             if len(checkout) != 1:
                 return False
             tested.add(checkout[0].split()[1])

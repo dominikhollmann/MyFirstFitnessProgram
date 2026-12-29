@@ -27,6 +27,14 @@ class ProofTest(unittest.TestCase):
     def test_squash(self):
         self.assertTrue(self.check())
 
+    def test_long_checkout_id(self):
+        long_id = "c" * 64
+        self.api["git/commits/" + long_id] = self.api.pop("git/commits/" + self.marker)
+        for i in range(len(REQUIRED)):
+            for job in self.api[f"actions/runs/{i}/jobs"]["jobs"]:
+                job["steps"][0]["name"] = "Checkout " + long_id
+        self.assertTrue(self.check())
+
     def test_direct_push(self):
         self.api["commits/main/pulls"] = []
         self.assertFalse(self.check())
