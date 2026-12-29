@@ -53,7 +53,7 @@ internal fun Data.trainingContext(today:LocalDate):JSONObject {
         })
     }
     val recent=history.filter { it.str("date")>=start }.map { log ->
-        log.fields("date sport title planId elapsed meters fit effort knees nextKnee note pending")
+        log.fields("date sport title planId elapsed meters fit effort knees nextKnee note pending calories poolMeters lengths strokes")
             .put("heartRate",log.optJSONObject("heartRate")?.fields("avgBpm maxBpm measuredSeconds belowSeconds inTargetSeconds aboveSeconds"))
             .put("bloecke",JSONArray(log.results().map { it.publicMetrics() }))
             .put("status",status(log)).put("steps",JSONArray(log.steps().map {

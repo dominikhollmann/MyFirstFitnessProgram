@@ -208,6 +208,7 @@ internal suspend fun TrainingApp.resetTraining(includeDrive:Boolean)=withContext
         db.withTransaction {
             ensureIdle()
             check(includeDrive==driveEnabled())
+            if(garminPrefs().contains("secret")) garminAuto(false)
             val records=journal.all().freshTraining()
             journal.clearPoints()
             journal.clearPulses()

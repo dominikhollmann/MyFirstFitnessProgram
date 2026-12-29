@@ -92,10 +92,17 @@ import java.time.format.DateTimeFormatter
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
     PageTitle(s.title())
+    if(s.has("garminId")) {
+        Note(listOfNotNull("Garmin Connect",s.optInt("calories").takeIf { it>0 }?.let { "$it kcal" },
+            s.optInt("lengths").takeIf { it>0 }?.let { "$it Bahnen" },
+            s.optInt("strokes").takeIf { it>0 }?.let { "$it Züge" },
+            s.optInt("avgTemperature").takeIf { s.has("avgTemperature") }?.let { "Ø $it °C" }).joinToString(" · "))
+    }
     val parts=rememberDetails(s,app)
     val multi=s.bars().size>1 || parts.size>1
     Note(s.str("date")+" · "+s.bars().joinToString(" → ")+
-        if(parts.isEmpty() || multi) " · "+s.recordedTime()+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "" else "")
+        if(parts.isEmpty() || multi || s.swim() || s.str("sport")=="Bouldern")
+            " · "+s.recordedTime()+if(s.optDouble("meters",0.0)>0) " · "+s.distance() else "" else "")
     val quick=finished && parts.isNotEmpty() && !ask && !editing && !s.withSwim()
     @Composable fun submit() {
         if(error.isNotBlank()) Notice("Änderung fehlgeschlagen",error)
@@ -109,6 +116,7 @@ import java.time.format.DateTimeFormatter
             val saved=corrected.copyJson().put("fit",fit.takeIf {it>0})
                 .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
                 .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan"))
+            if(s.has("garminId")) saved.put("reviewed",true)
             app.put("log:"+s.str("id"),saved)
             close()
         }
@@ -125,7 +133,8 @@ import java.time.format.DateTimeFormatter
     parts.forEachIndexed { i,part ->
         key(part.span.block,part.span.sport) {
             var index by rememberSaveable { mutableIntStateOf(0) }
-            DetailSummary(s,part,part.windows.getOrNull(index),multi)
+            if(part.span.sport!="Bouldern" && part.span.sport!="Schwimmen")
+                DetailSummary(s,part,part.windows.getOrNull(index),multi)
             if(quick && i==0) { response(); submit() }
             AnalysisPanel(part,index) { index=it }
         }

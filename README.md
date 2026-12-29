@@ -9,6 +9,16 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 3. Über **Freies Training** eine Sportart wählen. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
 4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Kalender in den Trainingsdetails ergänzt werden.
 
+## Garmin Connect
+
+Unter **Einstellungen → Garmin Connect** den persönlichen API-Schlüssel aus den Kontoeinstellungen der Garmin-Connect-Webseite einfügen. Startdatum prüfen (voreingestellt sind 30 Tage einschließlich heute) und **Verbinden und importieren** wählen. Der Schlüssel liegt verschlüsselt auf dem Gerät und fehlt bewusst in Sicherungen. Zum Wechseln die Verbindung trennen und erneut einrichten.
+
+Nach der Synchronisation der Uhr mit Garmin Connect ruft My TrAIner die Aufzeichnungen beim Öffnen (höchstens alle 15 Minuten), etwa alle zwei Stunden im Hintergrund oder mit **Jetzt aktualisieren** ab. Android kann Hintergrundaufgaben verzögern. Nach dem ersten Import werden die letzten 30 Tage vor dem letzten Abgleich erneut geprüft. Bei längerem Offlinebetrieb wird die Lücke nachgeholt.
+
+- Schwimmen, Laufen und Radfahren werden ihrer Sportart zugeordnet. **Sonstige** wird immer als **Bouldern** importiert. Garmin-Aktivitäten anderer Sportarten, mögliche Doppelaufzeichnungen und einzelne unlesbare Dateien stehen mit Grund unter **Nicht übernommen**.
+- Bereits importierte Garmin-IDs bleiben auch nach dem Löschen einer Aufzeichnung als verarbeitet markiert. Bestehende Handy-Aufzeichnungen werden nicht überschrieben. Bei offener Planzuordnung die Rückmeldung in den Trainingsdetails ergänzen.
+- Importierte Einheiten erscheinen im Kalender und in der Statistik. Bei aktiviertem Drive-Abgleich erhält die KI die Trainingszusammenfassung und ggf. zusammengefasste Zeitreihen. GPS-Koordinaten und einzelne Pulsproben bleiben lokal. Nach einer Wiederherstellung oder dem Zurücksetzen des Trainings ist der automatische Import ausgeschaltet.
+
 ## Statistik
 
 Wähle Zeitraum, Sportart und bei Bedarf **Mit Plan** oder **Ohne Plan**. Tippe auf einen Balken, um die Summe und die Sportanteile für diesen Zeitraum zu sehen. Erneutes Antippen hebt die Auswahl auf. Die Legende öffnet die jeweilige Sportart. Die übrigen Karten beziehen sich auf den gesamten gewählten Zeitraum.

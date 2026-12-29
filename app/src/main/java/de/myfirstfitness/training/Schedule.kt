@@ -100,7 +100,9 @@ fun Data.candidates(log:JSONObject) = plan().onDay(LocalDate.parse(log.str("date
 fun Data.assign(log:JSONObject) {
     if(log.isTraining() || log.optBoolean("manual")) return
     val choices=candidates(log)
-    val match=choices.singleOrNull()?.takeIf { it.fits(log) }
+    val match=choices.singleOrNull()?.takeIf {
+        it.fits(log) || (log.has("garminId") && (it.steps().isEmpty() || it.swim() || it.str("sport")=="Bouldern"))
+    }
     if(match!=null) log.put("planId",match.str("id")).put("assignedPlan",match)
     log.put("ambiguous",choices.isNotEmpty() && match==null)
 }

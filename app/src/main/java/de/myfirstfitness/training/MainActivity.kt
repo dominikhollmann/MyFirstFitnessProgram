@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         queueDrive()
+        queueGarmin()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

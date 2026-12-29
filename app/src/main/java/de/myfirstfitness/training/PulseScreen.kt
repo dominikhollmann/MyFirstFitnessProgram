@@ -177,8 +177,10 @@ private fun Context.savedSensor():Sensor? {
 @Composable internal fun PulseReport(summary:JSONObject) {
     Block {
         Head("Puls")
-        Text("Ø "+summary.str("avgBpm")+" bpm  ·  Max. "+summary.str("maxBpm")+" bpm")
-        Note(clock(summary.optLong("measuredSeconds"))+" gemessen · "+summary.str("count")+" Messwerte")
+        Text(listOfNotNull(summary.optInt("avgBpm").takeIf { it>0 }?.let { "Ø $it bpm" },
+            summary.optInt("maxBpm").takeIf { it>0 }?.let { "Max. $it bpm" }).joinToString("  ·  "))
+        Note((if(summary.has("measuredSeconds")) clock(summary.optLong("measuredSeconds"))+" gemessen · " else "")+
+            summary.str("count")+" Messwerte")
         if(summary.has("inTargetSeconds")) {
             Text("Im Zielbereich · "+clock(summary.optLong("inTargetSeconds")))
             Note("Darunter · "+clock(summary.optLong("belowSeconds"))+"   Darüber · "+clock(summary.optLong("aboveSeconds")))

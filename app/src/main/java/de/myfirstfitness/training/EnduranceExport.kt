@@ -17,7 +17,7 @@ internal fun JSONObject.spans():List<Span> {
         val start=cursor
         cursor+=part.optLong("elapsed")*1000
         Span(part.str("sport"),part.optInt("blockIndex"),start,cursor,part.optDouble("meters",0.0))
-    }.filter { it.sport in outdoor && it.to>it.from }
+    }.filter { (it.sport in outdoor || (has("garminId") && it.sport in listOf("Bouldern","Schwimmen"))) && it.to>it.from }
 }
 
 private class Window(val start:Long,val end:Long) {

@@ -41,7 +41,8 @@ internal fun JSONObject.detailParts(points:List<Point>,samples:List<Pulse>):List
     val route=mutableListOf<RouteEdge>()
     val edges=travel(points,duration) { e,a,b -> route.add(RouteEdge(e.from,e.to,a.world(),b.world())) }
     return spans.mapNotNull { span ->
-        val report=span.analysis(edges,samples,emptyList()) ?: return@mapNotNull null
+        val report=span.analysis(edges,samples,emptyList()) ?: if(has("garminId") && samples.isNotEmpty())
+            JSONObject().put("series",org.json.JSONArray()) else return@mapNotNull null
         var distance=0.0
         var height=0.0
         val rows=report.getJSONArray("series")
@@ -66,6 +67,18 @@ internal fun JSONObject.detailParts(points:List<Point>,samples:List<Pulse>):List
             cursor+=it.getLong("actual")
             Phase(it.str("name"),start,cursor)
         }
-        DetailPart(span,route.filter { it.from>=span.from && it.from<span.to && it.to<=span.to+1000 },windows,phases,report)
+        // Garmin smart recording may supply fewer than three readings per 30 s.
+        // Include sparse buckets locally without relaxing the export threshold.
+        val local=if(has("garminId")) {
+            val buckets=windows.associateBy { it.start.toLong() }.toMutableMap()
+            samples.filter { it.elapsedMs in span.from until span.to }.groupBy { (it.elapsedMs-span.from)/30000*30 }
+                .forEach { (start,group) ->
+                    val w=buckets[start] ?: ReadingWindow(start.toDouble(),min(30.0,(span.to-span.from)/1000.0-start),
+                        null,null,null,null,null)
+                    if(w.bpm==null) buckets[start]=w.copy(bpm=group.map { it.bpm }.average())
+                }
+            buckets.toSortedMap().values.toList()
+        } else windows
+        DetailPart(span,route.filter { it.from>=span.from && it.from<span.to && it.to<=span.to+1000 },local,phases,report)
     }
 }
