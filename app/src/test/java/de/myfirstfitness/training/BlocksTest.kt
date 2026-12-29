@@ -70,7 +70,7 @@ class BlocksTest {
         assertEquals(450,updated.getInt("meters"))
         assertEquals(40,updated.withSwimValues("","")!!.getInt("elapsed"))
         assertEquals(5,updated.results().size)
-        assertTrue(tri.partial(updated))
+        assertEquals("Erledigt",emptyMap<String,JSONObject>().status(updated))
     }
 
     @Test fun paceBoundsAndWindow() {

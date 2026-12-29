@@ -93,7 +93,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                 }
                 when(mark) {
                     DayMark.COMPLETE -> Icon(Icons.Rounded.CheckCircle,"Erledigt",tint=LocalBrand.current.accent)
-                    DayMark.PARTIAL -> Icon(Icons.Rounded.Contrast,null,tint=LocalBrand.current.warning)
                     DayMark.SKIPPED -> Icon(Icons.Rounded.Cancel,null,tint=LocalBrand.current.error)
                     null -> Unit
                 }

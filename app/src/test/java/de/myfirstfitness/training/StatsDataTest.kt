@@ -28,13 +28,13 @@ class StatsDataTest {
         val run=session("test",day=past).put("steps",JSONArray().put(JSONObject().put("seconds",240)))
         val plan=JSONObject().put("sessions",JSONArray(listOf(run,session("missing",day=past),session("today"),session("later",day=today.plusDays(1)))))
         val db=mapOf("plan" to plan,"skip:test" to run)
-        assertEquals(listOf(0,0,1,1),db.stats().outcomes)
+        assertEquals(listOf(0,1,1),db.stats().outcomes)
         assertEquals(0,db.stats(scope=PlanScope.FREE).outcomes.sum())
         val log=newLog(run,past).put("elapsed",60).put("manual",true)
         val linked=db+("log:a" to log)
-        assertEquals(listOf(0,1,0,1),linked.stats().outcomes)
+        assertEquals(listOf(1,0,1),linked.stats().outcomes)
         log.put("elapsed",240)
-        assertEquals(listOf(1,0,0,1),linked.stats().outcomes)
+        assertEquals(listOf(1,0,1),linked.stats().outcomes)
         assertTrue(linked.stats(scope=PlanScope.FREE).total.activities.isEmpty())
     }
 

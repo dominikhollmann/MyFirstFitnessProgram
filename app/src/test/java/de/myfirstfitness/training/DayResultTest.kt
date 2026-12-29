@@ -17,9 +17,9 @@ class DayResultTest {
         assertEquals(db.dayResult(planned),db.dayResult(free))
     }
 
-    @Test fun incompleteAndUnresolvedRemainDistinct() {
+    @Test fun shortRecordingsAreDoneButUnresolvedRemainDistinct() {
         val log=newLog(session).put("elapsed",60).put("manual",true)
-        assertEquals(DayResult("01:00 · Teilweise absolviert",DayMark.PARTIAL),db.dayResult(log))
+        assertEquals(DayResult("01:00",DayMark.COMPLETE),db.dayResult(log))
         assertEquals(DayResult("Messwerte ausstehend",null),db.dayResult(log.put("pending",true)))
         val free=newLog(JSONObject().put("sport","Laufen")).put("ambiguous",true)
         assertNull(db.dayResult(free).mark)
