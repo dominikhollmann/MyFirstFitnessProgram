@@ -177,9 +177,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
     val active=live
     val backPage=when(page) {
-        "Google Drive","Garmin",
+        "Google Drive","Garmin","ChatGPT-Projekt","Darstellung",
         "Erinnerungen","Pulse","Backup","Karte" -> "Einstellungen"
-        "Einstellungen" -> settingsOrigin
+        "Einstellungen","Projekt einrichten" -> settingsOrigin
         "Training","Einheit","Nachtragen" -> detailOrigin
         else -> "Heute"
     }
@@ -193,7 +193,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
     val showProject=page in navigation && active==null && pending==null && db["active"]==null
     Scaffold(floatingActionButton={
-        if(showProject) ProjectButton()
+        if(showProject) ProjectButton { settingsOrigin=page;page="Projekt einrichten" }
     },bottomBar={
         if(active==null) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
             navigation.forEachIndexed { index,name ->
@@ -330,7 +330,9 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     }
                     "Google Drive" -> DriveSection(app,db)
                     "Garmin" -> GarminScreen(app,db)
-                    "Einstellungen" -> Settings(mode,selectMode) { page=it }
+                    "Einstellungen" -> Settings(mode) { page=it }
+                    "Darstellung" -> AppearanceSettings(mode,selectMode)
+                    "ChatGPT-Projekt","Projekt einrichten" -> ProjectSettings(page=="Projekt einrichten") { page=backPage }
                     "Erinnerungen" -> ReminderOptions(app,db)
                     "Pulse" -> PulseScreen(app,db)
                     "Backup" -> BackupScreen(app,db,mode)
