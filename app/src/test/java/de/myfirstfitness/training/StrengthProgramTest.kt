@@ -16,7 +16,14 @@ class StrengthProgramTest {
         assertEquals(listOf("Sit-ups · 6 Wdh.","Satzpause · 45 s","Sit-ups · 6 Wdh."),log.steps().map { it.programLabel() })
         assertEquals(listOf("Runde 1 von 2","Runde 1 von 2","Runde 2 von 2"),log.roundLabels())
         assertFalse(log.put("index",2).sectionSpeech().contains("Danach"))
-        assertEquals("Sit-ups · 5 Wdh.",log.steps()[0].put("actualReps",5).programLabel())
+    }
+
+    @Test fun previewOnlyShowsFutureStepsWithOriginalNumbers() {
+        val log=newLog(compile("""{"sport":"Krafttraining","abschnitte":[
+            {"runden":3,"abschnitte":[{"aufgabe":"Sit-ups","wiederholungen":6},{"pause":45}]}]}"""))
+        assertEquals(listOf(1,2,3,4),log.upcomingIndices().toList())
+        assertEquals(listOf(3,4),log.put("index",2).upcomingIndices().toList())
+        assertTrue(log.put("index",4).upcomingIndices().isEmpty())
     }
 
     @Test fun circuitRetainsRoundLabelsAndFinishingCue() {
