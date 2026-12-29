@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 import kotlin.math.*
 
+internal val setRestIcon:ImageVector get()=Icons.Rounded.Air
+
 @Composable internal fun Countdown(reading:Readout,fraction:Float,total:String,color:Color,diameter:Dp,icon:ImageVector) {
     val palette=LocalBrand.current
     Box(Modifier.size(diameter).aspectRatio(1f).semantics(mergeDescendants=true) {},contentAlignment=Alignment.Center) {
@@ -108,7 +110,7 @@ private fun JSONObject.hasGuide()=has("link") || str("description").isNotBlank()
         val left=(total-s.phaseTime()).coerceIn(0L,total)
         Countdown(Readout(if(rest) "Erholen" else "Halten",elapsedLabel(left)),left.toFloat()/total,
             if(total<60) "$total Sekunden" else duration(total),if(rest) palette.accent else color,size,
-            if(rest) Icons.Rounded.Air else Icons.Rounded.Timer)
+            if(rest) setRestIcon else Icons.Rounded.Timer)
     }
     if(rest && last!=null) {
         Row(verticalAlignment=Alignment.CenterVertically) {
