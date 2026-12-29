@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -150,6 +151,15 @@ private val type=Typography(
             }
         }
     }
+    Box(Modifier.fillMaxWidth().padding(vertical=8.dp),contentAlignment=Alignment.Center) {
+        InstalledVersion()
+    }
+}
+
+@Composable internal fun InstalledVersion() {
+    val app=LocalContext.current.applicationContext
+    val version=remember(app) { app.packageManager.getPackageInfo(app.packageName,0).versionName }
+    Note("Installierte App-Version · ${version ?: "unbekannt"}")
 }
 
 @Composable private fun SettingsRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,
