@@ -45,7 +45,21 @@ private data class Active(val stamp:Long,val ms:Long,val end:Long) {
     val until=stamp+end-ms
 }
 private fun JSONObject.activeTimes():List<Active> {
-    val resume=items("resumes")
+    val resume=items("resumes").ifEmpty {
+        // Older phone recordings stored clock offsets only on GPS (re)acquisition.
+        if(has("garminId")) emptyList() else buildList<JSONObject> {
+            var origin=getLong("started")
+            for(anchor in items("routeClock")) {
+                val ms=anchor.optLong("ms")
+                val newOrigin=anchor.optLong("stamp")-ms
+                if(ms in 1 until optLong("elapsed")*1000 && newOrigin-origin>2000 &&
+                    ms>(lastOrNull()?.optLong("ms") ?: 0L)) {
+                    add(anchor)
+                    origin=newOrigin
+                }
+            }
+        }
+    }
     return (0..resume.size).map { i ->
         val anchor=resume.getOrNull(i-1)
         Active(anchor?.getLong("stamp") ?: getLong("started"),anchor?.getLong("ms") ?: 0L,
@@ -56,7 +70,19 @@ private fun JSONObject.activeTimes():List<Active> {
 internal const val REVIEW_GARMIN="Ähnliche Aufzeichnung vorhanden"
 internal data class GarminMatch(val phone:JSONObject?=null,val reason:String="")
 
-internal fun Data.garminMatch(watch:JSONObject):GarminMatch {
+internal fun Data.mergeChoices(row:JSONObject):List<JSONObject> {
+    val sport=garminSport(row.str("type")) ?: return emptyList()
+    val start=row.optLong("started")
+    val end=row.optLong("ended",start+row.optLong("elapsed")*1000)
+    if(sport !in listOf("Laufen","Radfahren") || start<=0) return emptyList()
+    return logs().filter { log ->
+        log.bars()==listOf(sport) && !log.optBoolean("manual") && !log.optBoolean("pending") &&
+            !log.has("garminId") && !log.has("mergedGarminId") && !log.has("swimActual") &&
+            log.optLong("started")>0 && log.activeTimes().any { it.stamp<end && it.until>start }
+    }
+}
+
+internal fun Data.garminMatch(watch:JSONObject,chosen:String=""):GarminMatch {
     val sport=watch.str("sport")
     val start=watch.getLong("started")
     val end=watch.getLong("ended")
@@ -68,9 +94,9 @@ internal fun Data.garminMatch(watch:JSONObject):GarminMatch {
                 abs(other.optLong("elapsed")-watch.optLong("elapsed"))<=max(90L,watch.optLong("elapsed")/10))
         } else old<end && until>start
     }
-    if(possible.isEmpty()) return GarminMatch()
     val review=GarminMatch(reason=REVIEW_GARMIN)
-    val phone=possible.singleOrNull() ?: return review
+    if(possible.isEmpty() && chosen.isEmpty()) return GarminMatch()
+    val phone=(if(chosen.isEmpty()) possible.singleOrNull() else possible.singleOrNull { it.str("id")==chosen }) ?: return review
     if(sport !in listOf("Laufen","Radfahren") || phone.optBoolean("manual") || phone.has("garminId") ||
         phone.has("mergedGarminId") || phone.optBoolean("pending") || phone.bars()!=listOf(sport) ||
         !phone.has("started") || phone.has("swimActual")) return review
@@ -90,10 +116,10 @@ internal fun Data.garminMatch(watch:JSONObject):GarminMatch {
     }
     // Old recordings with substantial unlocated pauses cannot be aligned safely.
     val stopped=phone.optLong("timerStopped",phone.optLong("ended",times.last().until))
-    if(length<=0 || watchLength<=0 || abs(stopped-times.last().until)>15000 ||
+    if(length<=0 || watchLength<=0 || overlap<=0 ||
         listOf(times,watchTimes).any { intervals -> intervals.any { it.end<it.ms } ||
             intervals.zipWithNext().any { (a,b) -> a.until>b.stamp } } ||
-        overlap<0.7*max(length,watchLength)) return review
+        (chosen.isEmpty() && (abs(stopped-times.last().until)>15000 || overlap<0.7*max(length,watchLength)))) return review
     return GarminMatch(phone)
 }
 

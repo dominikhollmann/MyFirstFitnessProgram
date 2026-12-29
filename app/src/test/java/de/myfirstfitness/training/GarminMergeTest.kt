@@ -64,6 +64,31 @@ class GarminMergeTest {
         assertFalse(export.toString().contains("mergedGarminId"))
     }
 
+    @Test fun existingReviewCanBeLinkedWithoutImportingTwice() {
+        val phone=log("phone",0,100).put("ended",t+150000)
+        val db=mapOf("log:phone" to phone)
+        val row=JSONObject().put("type","running").put("started",t+40000).put("elapsed",100)
+        assertEquals(listOf(phone),db.mergeChoices(row))
+        val run=watch(40).log
+        assertEquals(REVIEW_GARMIN,db.garminMatch(run).reason)
+        assertSame(phone,db.garminMatch(run,"phone").phone)
+        assertEquals(REVIEW_GARMIN,db.garminMatch(run,"gone").reason)
+        assertEquals(REVIEW_GARMIN,db.garminMatch(watch(200).log,"phone").reason)
+        phone.put("mergedGarminId","42")
+        assertTrue(db.mergeChoices(row).isEmpty())
+        assertEquals(REVIEW_GARMIN,db.garminMatch(run,"phone").reason)
+    }
+
+    @Test fun olderPhoneCanUseGpsClockAfterPause() {
+        val phone=log("phone",0,100).put("ended",t+120000)
+        phone.appendClock(t+1000,1000)
+        phone.appendClock(t+70000,50000)
+        val w=watch(0,120)
+        val merged=phone.supplement(w,emptyList())
+        assertEquals(100,merged.extra.size)
+        assertEquals(50000L,merged.extra.first { it.stamp==t+70000 }.elapsedMs)
+    }
+
     @Test fun offsetAndPausedTimeAreClippedWithoutChargingWholeWatchTotals() {
         val phone=log("phone",0,100).put("ended",t+110000)
         phone.markResume(t+60000,50000)

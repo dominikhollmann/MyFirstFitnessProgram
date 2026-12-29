@@ -248,6 +248,13 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         } else if(db.unconfirmed(today).isNotEmpty()) {
                             TextButton(onClick={page="Morgenbericht"}) {Text("Offene Aufzeichnungen klären ›")}
                         }
+                        val garminReviews=db.filterKeys { it.startsWith("garmin:") }.values.filter { it.str("reason")==REVIEW_GARMIN }
+                        if(garminReviews.isNotEmpty()) Block {
+                            Head("Garmin · Zuordnung prüfen")
+                            Text(if(garminReviews.size==1) garminReviews.first().str("name") else "${garminReviews.size} Aufzeichnungen")
+                            Note("Ähnliche Trainings gefunden. Noch nicht übernommen.")
+                            TextButton(onClick={settingsOrigin="Heute";page="Garmin"}) { Text("Aufzeichnungen prüfen ›") }
+                        }
                         val list=db.plan().onDay(today)
                         val open=list.filter { db.forSession(it.str("id"))==null && db["skip:"+it.str("id")]==null }
                         val next=open.firstOrNull { !db.timing(it).waitRecommended } ?: open.firstOrNull()

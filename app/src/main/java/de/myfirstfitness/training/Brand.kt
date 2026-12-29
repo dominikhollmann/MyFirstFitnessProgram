@@ -137,6 +137,7 @@ private val type=Typography(
         if(editingProject) ProjectDialog(openAfterSave=false) { editingProject=false }
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Watch,"Garmin Connect","Automatischer Import und übersprungene Aktivitäten") { open("Garmin") }
+        HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.CloudSync,"Google Drive","Verbindung, Abgleich und letzte Planänderung") { open("Google Drive") }
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Storage,"Datensicherung","Sichern, wiederherstellen und App-Version") { open("Backup") }
