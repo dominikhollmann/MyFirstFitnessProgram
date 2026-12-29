@@ -92,11 +92,20 @@ import java.time.format.DateTimeFormatter
     val ask=s.optBoolean("ambiguous") && choices.isNotEmpty()
     var decided by rememberSaveable { mutableStateOf(false) }
     PageTitle(s.title())
-    if(s.has("garminId")) {
-        Note(listOfNotNull("Garmin Connect",s.optInt("calories").takeIf { it>0 }?.let { "$it kcal" },
+    if(s.has("garminId") || s.has("mergedGarminId")) {
+        Note(listOfNotNull(if(s.has("mergedGarminId")) "Smartphone + Garmin" else "Garmin Connect",
+            s.optInt("calories").takeIf { it>0 }?.let { "$it kcal" },
             s.optInt("lengths").takeIf { it>0 }?.let { "$it Bahnen" },
             s.optInt("strokes").takeIf { it>0 }?.let { "$it Züge" },
             s.optInt("avgTemperature").takeIf { s.has("avgTemperature") }?.let { "Ø $it °C" }).joinToString(" · "))
+    }
+    if(s.has("stepCount") || s.has("avgCadenceSpm") || s.has("avgStepLengthCm")) Block {
+        Head("Laufdaten")
+        if(s.has("stepCount")) Text((if(s.optBoolean("stepCountEstimated")) "Ca. " else "")+s.str("stepCount")+" Schritte")
+        if(s.has("avgCadenceSpm")) Text("Ø Schrittfrequenz · "+s.str("avgCadenceSpm")+" Schritte/min")
+        if(s.has("avgStepLengthCm")) Text("Ø Schrittlänge · "+s.str("avgStepLengthCm")+" cm"+
+            if(s.optBoolean("stepLengthEstimated")) " (berechnet)" else "")
+        if(s.optBoolean("runningOverlapOnly")) Note("Nur für den gemeinsam aufgezeichneten Zeitraum.")
     }
     val parts=rememberDetails(s,app)
     val multi=s.bars().size>1 || parts.size>1
@@ -117,7 +126,7 @@ import java.time.format.DateTimeFormatter
                 .put("knees",knees.takeIf {it>=0}).put("note",note).put("planId",planId).put("ambiguous",false)
                 .put("assignedPlan",if(planId.isEmpty()) null else assigned ?: s.optJSONObject("assignedPlan"))
             if(s.has("garminId")) saved.put("reviewed",true)
-            app.put("log:"+s.str("id"),saved)
+            app.saveFeedback(s,saved)
             close()
         }
     }

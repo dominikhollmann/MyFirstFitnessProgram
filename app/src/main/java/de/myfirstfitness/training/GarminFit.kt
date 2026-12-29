@@ -16,7 +16,7 @@ internal fun garminSport(type:String):String? = when(type.lowercase()) {
     else -> null
 }
 
-internal data class GarminItem(val id:String,val type:String,val name:String,val day:LocalDate) {
+internal data class GarminItem(val id:String,val type:String,val name:String,val day:LocalDate,val steps:Long?=null) {
     val sport=garminSport(type)
     val key="garmin:$id"
     fun receipt(reason:String)=JSONObject().put("date",day.toString()).put("name",name).put("type",type).put("reason",reason)
@@ -25,12 +25,15 @@ internal data class GarminItem(val id:String,val type:String,val name:String,val
             val id=row.getLong("activityId").also { require(it>0) }.toString()
             val type=row.optJSONObject("activityType")?.str("typeKey")?.takeIf { it.isNotBlank() } ?: "Unbekannt"
             val local=row.getString("startTimeLocal")
-            return GarminItem(id,type,row.str("activityName").take(150),LocalDate.parse(local.take(10)))
+            return GarminItem(id,type,row.str("activityName").take(150),LocalDate.parse(local.take(10)),
+                row.optLong("steps").takeIf { it>0 })
         }
     }
 }
 
-internal data class GarminRecording(val log:JSONObject,val samples:List<Pulse>,val points:List<Point>)
+internal data class RunningSample(val stamp:Long,val ms:Long,val spm:Double?,val cm:Double?)
+internal data class GarminRecording(val log:JSONObject,val samples:List<Pulse>,val points:List<Point>,
+    val running:List<RunningSample> = emptyList())
 
 private fun ByteArray.unpackFit():ByteArray {
     if(take(2)!=listOf(80.toByte(),75.toByte())) return this
@@ -84,6 +87,7 @@ internal fun GarminItem.decodeFit(bytes:ByteArray):GarminRecording {
         if(lengths.length()>0) log.put("swimLengths",lengths)
     }
     val samples=mutableListOf<Pulse>()
+    val running=mutableListOf<RunningSample>()
     val points=mutableListOf<Point>()
     val changes=events.mapNotNull { e -> e.timestamp?.date?.time?.let { it to e.eventType?.name.orEmpty() } }.sortedBy { it.first }
     var cursor=0
@@ -98,6 +102,7 @@ internal fun GarminItem.decodeFit(bytes:ByteArray):GarminRecording {
             if(kind.startsWith("STOP") && pausedAt==null) pausedAt=time
             if(kind=="START" && pausedAt!=null) {
                 paused+=time-pausedAt
+                if(time in start..end) log.markResume(time,time-start-paused)
                 pausedAt=null
                 anchor=true
             }
@@ -109,6 +114,11 @@ internal fun GarminItem.decodeFit(bytes:ByteArray):GarminRecording {
             samples.add(Pulse(session,stamp,min(ms,duration),0,it,0,0))
         }
         if(sport!="Laufen" && sport!="Radfahren") continue
+        if(sport=="Laufen") {
+            val spm=r.cadence?.let { 2.0*(it+(r.fractionalCadence ?: 0f)) }?.takeIf { it in 0.0..300.0 }
+            val cm=r.stepLength?.toDouble()?.div(10)?.takeIf { it in 1.0..400.0 }
+            if(spm!=null || cm!=null) running.add(RunningSample(stamp,ms,spm,cm))
+        }
         val lat=(r.positionLat ?: continue)*180.0/2147483648
         val lon=(r.positionLong ?: continue)*180.0/2147483648
         if(abs(lat)>90 || (lat==0.0 && lon==0.0) || stamp<=(points.lastOrNull()?.stamp ?: 0)) continue
@@ -120,17 +130,14 @@ internal fun GarminItem.decodeFit(bytes:ByteArray):GarminRecording {
     val avg=s.avgHeartRate?.toInt() ?: samples.takeIf { it.isNotEmpty() }?.map { it.bpm }?.average()?.roundToInt()
     val peak=s.maxHeartRate?.toInt() ?: samples.maxOfOrNull { it.bpm }
     if(avg!=null || peak!=null) log.put("heartRate",JSONObject().put("avgBpm",avg).put("maxBpm",peak).put("count",samples.size))
-    return GarminRecording(log,samples,points)
-}
-
-internal fun Data.garminDuplicate(log:JSONObject):Boolean = logs().any { other ->
-    val start=log.optLong("started")
-    val old=other.optLong("started")
-    val sameSport=log.str("sport") in other.bars()
-    val overlap=min(log.optLong("ended"),other.optLong("ended",old+other.optLong("elapsed")*1000))-max(start,old)
-    val shortest=min(log.optLong("elapsed"),other.optLong("elapsed"))
-    other.str("id")==log.str("id") || sameSport && (if(other.optBoolean("manual")) {
-        other.str("date")==log.str("date") && (other.optLong("elapsed")==0L ||
-            abs(other.optLong("elapsed")-log.optLong("elapsed"))<=max(90L,log.optLong("elapsed")/10))
-    } else shortest>0 && overlap>=shortest*500)
+    if(sport=="Laufen") {
+        // FIT running cycles are strides (two steps), step length is in millimetres.
+        val count=steps ?: s.totalCycles?.takeIf { it>0 }?.times(2)
+        val cadence=s.avgCadence?.let { 2.0*(it+(s.avgFractionalCadence ?: 0f)) }
+        val length=s.avgStepLength?.toDouble()?.div(10)?.takeIf { it in 1.0..400.0 }
+        log.put("stepCount",count).put("avgCadenceSpm",cadence?.takeIf { it in 1.0..300.0 }?.roundToInt())
+            .put("avgStepLengthCm",length?.roundToInt())
+        log.addRunning(running)
+    }
+    return GarminRecording(log,samples,points,running)
 }

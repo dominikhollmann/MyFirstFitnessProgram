@@ -270,6 +270,7 @@ class TrainingService : Service(), LocationListener {
         signalCountdown(s)
         if(s.currentStep()?.optBoolean("transition")==true) previous=null
         if(s.currentStep()==null) {
+            if(!s.optBoolean("paused")) s.put("timerStopped",System.currentTimeMillis())
             s.put("paused",true).put("complete",true)
             say("Alle Abschnitte abgeschlossen")
         } else if (s.optBoolean("paused")) s.put("announceAfterPause",true) else announce(s)
@@ -301,6 +302,7 @@ class TrainingService : Service(), LocationListener {
         val x=s.currentStep()
         when(i?.action) {
             "pause" -> if(!s.optBoolean("paused")) {
+                s.put("timerStopped",System.currentTimeMillis())
                 s.put("paused",true)
                 s.remove("pulseBpm")
                 alerts.reset()
@@ -313,6 +315,8 @@ class TrainingService : Service(), LocationListener {
             }
             "resume" -> if(s.optBoolean("paused") && !s.optBoolean("complete")) {
                 anchor=SystemClock.elapsedRealtime()-1000*s.optLong("elapsed")
+                s.markResume(System.currentTimeMillis())
+                s.remove("timerStopped")
                 if(sensor!=null && s.str("pulseState")=="Verbunden") s.put("pulseState","Warte auf Puls …")
                 s.put("paused",false)
                 if(s.remove("announceAfterPause")==true) announce(s) else say("Weiter")

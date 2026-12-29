@@ -16,7 +16,8 @@ internal data class RouteEdge(val from:Long,val to:Long,val a:World,val b:World)
 }
 internal data class Phase(val name:String,val start:Long,val end:Long)
 internal data class ReadingWindow(val start:Double,val duration:Double,val bpm:Double?,
-    val tempo:Double?,val height:Double?,val grade:Double?,val distance:Double?) {
+    val tempo:Double?,val height:Double?,val grade:Double?,val distance:Double?,
+    val cadence:Double?=null,val stepLength:Double?=null) {
     val middle get()=start+duration/2
 }
 internal data class DetailPart(val span:Span,val route:List<RouteEdge>,val windows:List<ReadingWindow>,
@@ -41,7 +42,8 @@ internal fun JSONObject.detailParts(points:List<Point>,samples:List<Pulse>):List
     val route=mutableListOf<RouteEdge>()
     val edges=travel(points,duration) { e,a,b -> route.add(RouteEdge(e.from,e.to,a.world(),b.world())) }
     return spans.mapNotNull { span ->
-        val report=span.analysis(edges,samples,emptyList()) ?: if(has("garminId") && samples.isNotEmpty())
+        val report=withRunning(span,span.analysis(edges,samples,emptyList())) ?:
+            if((has("garminId") || has("mergedGarminId")) && samples.isNotEmpty())
             JSONObject().put("series",org.json.JSONArray()) else return@mapNotNull null
         var distance=0.0
         var height=0.0
@@ -69,8 +71,15 @@ internal fun JSONObject.detailParts(points:List<Point>,samples:List<Pulse>):List
         }
         // Garmin smart recording may supply fewer than three readings per 30 s.
         // Include sparse buckets locally without relaxing the export threshold.
-        val local=if(has("garminId")) {
+        val local=if(has("garminId") || has("mergedGarminId")) {
             val buckets=windows.associateBy { it.start.toLong() }.toMutableMap()
+            for(row in report.items("runningSeries")) {
+                val start=row.getLong("startS")
+                val w=buckets[start] ?: ReadingWindow(start.toDouble(),min(30.0,(span.to-span.from)/1000.0-start),
+                    null,null,null,null,null)
+                buckets[start]=w.copy(cadence=row.optDouble("cadenceSpm").takeIf { it.isFinite() },
+                    stepLength=row.optDouble("stepLengthCm").takeIf { it.isFinite() })
+            }
             samples.filter { it.elapsedMs in span.from until span.to }.groupBy { (it.elapsedMs-span.from)/30000*30 }
                 .forEach { (start,group) ->
                     val w=buckets[start] ?: ReadingWindow(start.toDouble(),min(30.0,(span.to-span.from)/1000.0-start),

@@ -22,6 +22,9 @@ class GarminTest {
                 writer.write(RecordMesg().apply {
                     setTimestamp(DateTime(t+5*i))
                     setHeartRate((95+i).toShort())
+                    setCadence(80)
+                    setFractionalCadence(0.5f)
+                    setStepLength(750f)
                     setPositionLat(610000000+i*200)
                     setPositionLong(95000000)
                 })
@@ -35,6 +38,10 @@ class GarminTest {
                 setAvgHeartRate(98)
                 setMaxHeartRate(104)
                 setTotalCalories(10)
+                setTotalCycles(67L)
+                setAvgCadence(80)
+                setAvgFractionalCadence(0.5f)
+                setAvgStepLength(750f)
                 setNumActiveLengths(4)
                 setPoolLength(25f)
             })
@@ -91,10 +98,10 @@ class GarminTest {
         assertEquals(10,run.points.size)
         val phone=run.log.copyJson().put("id","phone")
         val data=mapOf("log:phone" to phone)
-        assertTrue(data.garminDuplicate(run.log))
-        assertFalse(data.garminDuplicate(item("cycling").decodeFit(fit()).log))
+        assertEquals(REVIEW_GARMIN,data.garminMatch(run.log).reason)
+        assertEquals(GarminMatch(),data.garminMatch(item("cycling").decodeFit(fit()).log))
         phone.put("started",phone.getLong("started")+7200000).put("ended",phone.getLong("ended")+7200000)
-        assertFalse(data.garminDuplicate(run.log))
+        assertEquals(GarminMatch(),data.garminMatch(run.log))
         val export=run.log.endurance(run.points,run.samples,JSONObject()).toString()
         assertFalse(export.contains("position"))
         assertFalse(export.contains("longitude"))
@@ -104,6 +111,27 @@ class GarminTest {
         val bytes=fit()
         bytes[bytes.lastIndex]=bytes.last().inc()
         assertTrue(runCatching { item("running").decodeFit(bytes) }.isFailure)
+    }
+
+    @Test fun runningMetricsAreSportSpecificAndExportOnlyBuckets() {
+        val run=item("running").decodeFit(fit())
+        val log=run.log
+        assertEquals(134,log.getInt("stepCount"))
+        assertEquals(133,item("running").copy(steps=133L).decodeFit(fit()).log.getInt("stepCount"))
+        assertEquals(161,log.getInt("avgCadenceSpm"))
+        assertEquals(75,log.getInt("avgStepLengthCm"))
+        assertFalse(item("cycling").decodeFit(fit()).log.has("stepCount"))
+        val rows=log.detailParts(emptyList(),emptyList()).single().windows
+        assertEquals(listOf(161.0,161.0),rows.map { it.cadence })
+        assertEquals(listOf(75.0,75.0),rows.map { it.stepLength })
+        val doc=runBlocking { mapOf("log:run" to log).withEndurance(today,"OK",{run.points},{run.samples}) }
+        val activity=doc.items("activities").single()
+        assertEquals(134,activity.getInt("stepCount"))
+        val series=activity.items("endurance").single().items("runningSeries")
+        assertEquals(listOf(0,30),series.map { it.getInt("startS") })
+        assertEquals(161,series.first().getInt("cadenceSpm"))
+        for(key in listOf("stamp","latitude","longitude","garminId","runWindows","routeClock"))
+            assertFalse(doc.toString().contains(key))
     }
 
     @Test fun receiptsRoundTripWithoutCreatingActivities() {

@@ -118,11 +118,22 @@ private fun requestGarmin(path:String,authorization:String,post:Boolean=false):B
 internal suspend fun TrainingApp.storeGarmin(item:GarminItem,record:GarminRecording?,reason:String=""):String =
     db.withTransaction {
         ensureIdle()
-        if(journal.get(item.key)?.let { JSONObject(it).str("reason").isEmpty() }==true) return@withTransaction ""
+        val old=journal.get(item.key)?.let { JSONObject(it) }
+        if(old!=null && old.str("reason").isEmpty()) return@withTransaction ""
+        if(record==null && old?.optBoolean("separate")==true) return@withTransaction reason
         val why=if(record==null) reason else {
             val current=journal.all().associate { it.key to JSONObject(it.data) }
             val log=record.log
-            if(current.garminDuplicate(log)) "Mögliche Doppelaufzeichnung" else {
+            val match=if(old?.optBoolean("separate")==true) GarminMatch() else current.garminMatch(log)
+            if(current.containsKey("log:"+log.str("id")) || current.logs().any { it.str("mergedGarminId")==item.id }) {
+                ""
+            } else if(match.phone!=null) {
+                val id=match.phone.getString("id")
+                val update=match.phone.supplement(record,journal.pulses(id))
+                if(update.extra.isNotEmpty()) journal.insertPulses(update.extra)
+                journal.save(Entry("log:$id",update.log.toString()))
+                ""
+            } else if(match.reason.isNotEmpty()) match.reason else {
                 current.assign(log)
                 journal.save(Entry("log:"+log.str("id"),log.toString()))
                 if(record.points.isNotEmpty()) journal.insertPoints(record.points)
@@ -130,7 +141,8 @@ internal suspend fun TrainingApp.storeGarmin(item:GarminItem,record:GarminRecord
                 ""
             }
         }
-        journal.save(Entry(item.key,item.receipt(why).toString()))
+        journal.save(Entry(item.key,item.receipt(why).put("started",record?.log?.optLong("started"))
+            .put("elapsed",record?.log?.optLong("elapsed")).toString()))
         why
     }
 
@@ -170,7 +182,9 @@ class GarminWorker(context:Context,params:WorkerParameters):CoroutineWorker(cont
             require(token.isNotBlank())
             val from=LocalDate.parse(prefs.getString("from",null))
             val today=LocalDate.now()
-            val since=maxOf(from,prefs.getString("through",null)?.let { LocalDate.parse(it).minusDays(30) } ?: from)
+            val pending=app.journal.all().filter { it.key.startsWith("garmin:") }.map { JSONObject(it.data) }
+                .filter { it.optBoolean("separate") }.minOfOrNull { LocalDate.parse(it.getString("date")) }
+            val since=maxOf(from,minOf(pending ?: today,prefs.getString("through",null)?.let { LocalDate.parse(it).minusDays(30) } ?: from))
             var offset=0
             var imported=0
             var incomplete=false
@@ -187,7 +201,7 @@ class GarminWorker(context:Context,params:WorkerParameters):CoroutineWorker(cont
                     check(visited.add(item.id))
                     val old=app.journal.get(item.key)?.let { JSONObject(it) }
                     if(old!=null && (old.str("reason").isBlank() || (old.str("type")==item.type &&
-                        (item.sport==null || old.str("reason")=="Mögliche Doppelaufzeichnung")))) continue
+                        (item.sport==null || old.str("reason")==REVIEW_GARMIN)))) continue
                     if(item.sport==null) {
                         app.storeGarmin(item,null,"Sportart nicht unterstützt")
                         continue

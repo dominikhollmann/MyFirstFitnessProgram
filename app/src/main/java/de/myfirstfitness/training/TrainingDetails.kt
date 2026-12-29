@@ -84,6 +84,10 @@ import kotlin.math.*
             Curve(part,index,if(running)"Pace" else "Geschwindigkeit",if(running)"min/km" else "km/h",brand.swim,
                 {it.tempo},pace=running,decimal=!running)
             Curve(part,index,"Höhenprofil","m",brand.accent,{it.height},grade=row.grade)
+            if(running) {
+                Curve(part,index,"Schrittfrequenz","Schritte/min",brand.sport("Laufen"),{it.cadence})
+                Curve(part,index,"Schrittlänge","cm",brand.warning,{it.stepLength})
+            }
             val color=brand.sport(part.span.sport)
             val phase=part.phases.indexOfFirst { row.middle>=it.start && row.middle<it.end }
             Column(Modifier.fillMaxWidth().padding(start=inset)) {

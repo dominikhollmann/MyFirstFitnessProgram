@@ -36,7 +36,7 @@ interface Journal {
     @Insert suspend fun insertPoints(points:List<Point>)
     @Insert suspend fun insertPulse(sample:Pulse)
     @Insert suspend fun insertPulses(samples:List<Pulse>)
-    @Query("SELECT * FROM Pulse WHERE session=:id ORDER BY seq") suspend fun pulses(id:String):List<Pulse>
+    @Query("SELECT * FROM Pulse WHERE session=:id ORDER BY elapsedMs,seq") suspend fun pulses(id:String):List<Pulse>
     @Query("SELECT * FROM Pulse WHERE seq>:after ORDER BY seq LIMIT 1000") suspend fun pulseBatch(after:Long):List<Pulse>
     @Query("SELECT COUNT(*) FROM Pulse") suspend fun pulseCount():Int
     @Query("DELETE FROM Pulse WHERE session=:id") suspend fun removePulses(id:String)
@@ -76,6 +76,22 @@ class TrainingApp : Application() {
     fun put(key: String, value: JSONObject) {
         val record = Entry(key, value.toString())
         scope.launch { journal.save(record) }
+    }
+
+    // A background sync may have added samples while the feedback form was open.
+    fun saveFeedback(original:JSONObject,edited:JSONObject) {
+        val key="log:"+edited.getString("id")
+        scope.launch {
+            db.withTransaction {
+                val latest=journal.get(key)?.let { JSONObject(it) } ?: return@withTransaction
+                if(latest.has("mergedGarminId") && !original.has("mergedGarminId")) {
+                    for(field in listOf("mergedGarminId","calories","stepCount","stepCountEstimated","avgCadenceSpm",
+                        "avgStepLengthCm","stepLengthEstimated","runningOverlapOnly","runWindows","heartRate","blockResults","steps"))
+                        if(latest.has(field)) edited.put(field,latest.get(field))
+                }
+                journal.save(Entry(key,edited.toString()))
+            }
+        }
     }
 
     suspend fun saveMorning(today:LocalDate,values:Map<String,Int>,knees:Map<String,Int?>) {
