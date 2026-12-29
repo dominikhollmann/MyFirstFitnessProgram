@@ -106,7 +106,7 @@ import org.json.JSONObject
                 val height=maxHeight
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min=height),
                     horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.SpaceEvenly) {
-                    if(m==null) key(index) {
+                    if(m==null) {
                         StrengthPanel(s,strength!!,locked,(height-205.dp).coerceIn(165.dp,305.dp))
                     } else {
                         if(wide) Row(verticalAlignment=Alignment.CenterVertically) {

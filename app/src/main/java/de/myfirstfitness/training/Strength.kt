@@ -9,7 +9,8 @@ internal fun JSONObject.strengthStep():JSONObject? {
     return x.takeIf { it.has("seconds") || it.has("reps") }
 }
 
-internal fun JSONObject.isRest()=optBoolean("rest") || str("name")=="Pause"
+internal fun JSONObject.isRest()=optBoolean("rest") || str("name")=="Pause" ||
+    (has("seconds") && !has("exercise") && str("name").equals("Satzpause",ignoreCase=true))
 
 internal fun JSONObject.countdownSignal():Boolean {
     if(optBoolean("paused")) return false
