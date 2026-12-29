@@ -89,6 +89,51 @@ class GarminMergeTest {
         assertEquals(50000L,merged.extra.first { it.stamp==t+70000 }.elapsedMs)
     }
 
+    private fun combo(vararg blocks:Pair<String,Int>):JSONObject {
+        val phone=log("combo",0,blocks.sumOf { it.second },blocks.first().first)
+        phone.put("steps",JSONArray(blocks.mapIndexed { i,(sport,seconds) ->
+            JSONObject().put("sport",sport).put("actual",seconds).put("blockIndex",i)
+        }))
+        phone.recordPulseResults(emptyList(),phone.getLong("elapsed")*1000)
+        return phone
+    }
+
+    @Test fun oldReviewShowsOnlyTheRunAndDoesNotFillTransitionOrStrength() {
+        val phone=combo("Laufen" to 1800,"Wechsel" to 1021,"Krafttraining" to 800)
+        phone.items("blockResults").last().put("meters",12)
+        phone.steps().last().put("heartRate",JSONObject().put("avgBpm",112))
+        val db=mapOf("log:combo" to phone)
+        val row=JSONObject().put("type","running").put("started",t).put("elapsed",2102)
+        val w=watch(0,2102)
+        assertEquals(listOf(phone),db.mergeChoices(row))
+        assertEquals(1800000L,phone.reviewBlock(row)!!.span.to)
+        assertSame(phone,db.garminMatch(w.log).phone)
+        assertSame(phone,db.garminMatch(w.log,"combo").phone)
+        val updated=phone.supplement(w,emptyList())
+        assertEquals(1800,updated.extra.size)
+        assertTrue(updated.extra.all { it.step==0 })
+        assertFalse(updated.log.has("calories"))
+        assertEquals(3621,updated.log.getInt("elapsed"))
+        assertEquals(112,updated.log.steps().last().getJSONObject("heartRate").getInt("avgBpm"))
+        assertEquals(60,updated.log.items("runWindows").size)
+        assertEquals(phone.items("blockResults").drop(1).toString(),updated.log.items("blockResults").drop(1).toString())
+        assertTrue(mapOf("log:combo" to updated.log).mergeChoices(row).isEmpty())
+    }
+
+    @Test fun laterRunUsesItsOwnClockAndCanFollowMergedRide() {
+        val phone=combo("Radfahren" to 100,"Wechsel" to 15,"Laufen" to 100)
+        val ride=phone.supplement(watch(sport="Radfahren"),emptyList())
+        val w=watch(115)
+        w.log.put("garminId","43")
+        val updated=ride.log.supplement(w,ride.extra)
+        assertTrue(updated.extra.all { it.step==2 })
+        assertEquals(115L,updated.log.items("runWindows").first().getLong("startS"))
+        val run=updated.log.detailParts(emptyList(),updated.extra).last()
+        assertEquals(0.0,run.windows.first().start,0.0)
+        assertEquals(180.0,run.windows.first().cadence!!,0.0)
+        assertNull(phone.garminBlock("Laufen",t,t+110000))
+    }
+
     @Test fun offsetAndPausedTimeAreClippedWithoutChargingWholeWatchTotals() {
         val phone=log("phone",0,100).put("ended",t+110000)
         phone.markResume(t+60000,50000)
