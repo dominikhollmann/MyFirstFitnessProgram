@@ -42,7 +42,7 @@ import org.json.JSONObject
         onDispose { if(changed) view.keepScreenOn=false }
     }
     val strength=s.strengthStep()
-    val m=if(strength==null) EnduranceMetrics(s) else null
+    val m=if(strength==null) EnduranceMetrics(s,LocalHeart.current) else null
     val steps=s.steps()
     val index=s.optInt("index")
     val paused=s.optBoolean("paused")
@@ -225,7 +225,7 @@ import org.json.JSONObject
             Fitted(m.primary.value,max,Modifier.weight(1f,fill=false))
             Column(Modifier.padding(start=10.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Icon(if(m.pulseFirst) Icons.Rounded.Favorite else Icons.Rounded.Speed,null,Modifier.size(18.dp),tint=color)
+                    if(m.pulseFirst) ZoneHeart(m.bpm ?: 0) else Icon(Icons.Rounded.Speed,null,Modifier.size(18.dp),tint=color)
                     Text(if(m.primary.title=="Geschwindigkeit") " Tempo" else " "+m.primary.title,color=color,fontWeight=FontWeight.Bold)
                 }
                 Text(m.primary.unit,color=LocalBrand.current.muted,fontSize=20.sp)
@@ -290,7 +290,10 @@ import org.json.JSONObject
     Row(Modifier.fillMaxWidth().padding(vertical=if(wide) 3.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
         @Composable fun Cell(label:String,value:String) {
             Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                Text(label,maxLines=1,color=LocalBrand.current.muted,autoSize=TextAutoSize.StepBased(10.sp,15.sp))
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    if(label.startsWith("Puls")) ZoneHeart(m.bpm ?: 0)
+                    Text(label,maxLines=1,color=LocalBrand.current.muted,autoSize=TextAutoSize.StepBased(10.sp,15.sp))
+                }
                 Fitted(value,27)
             }
         }

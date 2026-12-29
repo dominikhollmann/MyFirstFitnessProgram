@@ -87,7 +87,7 @@ internal fun Data.parseChange(raw:String,today:LocalDate):PlanChange {
     }
     val doc=JSONObject(raw)
     doc.num("version",2..2)
-    doc.only("version basis neu aendern entfernen ziel uebungen packlisten")
+    doc.only("version basis neu aendern entfernen ziel uebungen packlisten hfMax")
     require(doc.label("basis")==plan().revision()) { "Planstand veraltet. Trainingsdaten erneut lesen." }
     val old=plan().items("sessions").associateBy { it.str("id") }
     val catalog=library().associateBy { it.str("exercise") }.toMutableMap()
@@ -123,6 +123,7 @@ internal fun Data.parseChange(raw:String,today:LocalDate):PlanChange {
     val removed=if(doc.has("entfernen")) doc.getJSONArray("entfernen") else JSONArray()
     repeat(removed.length()) { require(removed.get(it) is String) }
     val delta=JSONObject().put("upsert",JSONArray(sessions)).put("remove",removed)
+    if(doc.has("hfMax")) delta.put("hfMax",doc.num("hfMax",hfRange))
     if(doc.has("packlisten")) delta.put("packlisten",plan().updatePacking(doc.getJSONObject("packlisten")))
     if(doc.has("ziel")) {
         val goal=doc.getJSONObject("ziel")

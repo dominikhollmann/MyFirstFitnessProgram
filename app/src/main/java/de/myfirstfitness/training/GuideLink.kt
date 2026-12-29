@@ -53,7 +53,7 @@ internal fun JSONObject.copyLinkTo(target:JSONObject) {
                 Column(Modifier.weight(1f)) {
                     SetHeading(set.heading())
                     Text(x.str("name"))
-                    x.intensityLabel().takeIf { it.isNotBlank() }?.let { Note(it) }
+                    x.intensityLabel(LocalHeart.current).takeIf { it.isNotBlank() }?.let { Note(it) }
                 }
                 GuideLink(x,compact=true)
             }
@@ -73,7 +73,7 @@ internal fun JSONObject.copyLinkTo(target:JSONObject) {
     Row(verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(x.str("name")+" · "+stepLabel(x))
-            if(x.intensityLabel().isNotEmpty()) Note(x.intensityLabel())
+            if(x.intensityLabel(LocalHeart.current).isNotEmpty()) Note(x.intensityLabel(LocalHeart.current))
         }
         GuideLink(x,compact=true)
     }

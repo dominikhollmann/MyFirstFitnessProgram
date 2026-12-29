@@ -38,7 +38,7 @@ internal fun elapsedLabel(seconds:Long):String =
 
 private fun decimal(value:Double,digits:Int=1)="%.${digits}f".format(Locale.GERMANY,value)
 
-internal class EnduranceMetrics(s:JSONObject) {
+internal class EnduranceMetrics(s:JSONObject,heart:HeartRate=HeartRate()) {
     val steps=s.steps()
     val index=s.optInt("index")
     val step=steps.getOrNull(index)
@@ -54,13 +54,13 @@ internal class EnduranceMetrics(s:JSONObject) {
         }
         it.str("name")+if(goal.isBlank()) "" else " · $goal"
     }
-    private val bpm=s.optInt("pulseBpm").takeIf { it>0 && !paused }
+    val bpm=s.optInt("pulseBpm").takeIf { it>0 && !paused }
     private val speed=s.optDouble("liveSpeed").takeIf { it.isFinite() && it>=0 && !paused && s.optBoolean("gps") }
     private val intensity=step?.optJSONObject("intensity")
     val speedGoal=step?.has("minMps")==true
     private val pace=if(speedGoal) intensity?.str("typ")=="pace_km" else sport=="Laufen"
     val pulseFirst=step?.has("low")==true || (!speedGoal && (s.has("pulseState") || bpm!=null))
-    private val pulse=Readout("Puls",bpm?.toString() ?: "–","bpm")
+    private val pulse=Readout("Puls",heart.number(bpm ?: 0),heart.unit)
     private val tempo=if(pace) Readout("Pace",speed?.takeIf { it>0.1 }?.let {
         clock((200/it).roundToLong()*5).removePrefix("0")
     } ?: "–","min/km") else Readout("Geschwindigkeit",speed?.let { decimal(it*3.6) } ?: "–","km/h")
@@ -68,7 +68,7 @@ internal class EnduranceMetrics(s:JSONObject) {
     val other=if(pulseFirst) tempo else pulse
     val target=when {
         step==null -> null
-        step.has("low") -> targetBar("${step.str("low")}–${step.str("high")} bpm",bpm?.toDouble(),
+        step.has("low") -> targetBar(heart.target(step),bpm?.toDouble(),
             step.getDouble("low"),step.getDouble("high"))
         speedGoal -> targetBar(step.intensityLabel().replace('.',',').removeSuffix(" min/km"),
             speed,step.getDouble("minMps"),step.getDouble("maxMps"))

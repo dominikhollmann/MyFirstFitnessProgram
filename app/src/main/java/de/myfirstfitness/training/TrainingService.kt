@@ -150,7 +150,7 @@ class TrainingService : Service(), LocationListener {
     }
 
     private fun announce(s: JSONObject) {
-        say(s.sectionSpeech())
+        say(s.sectionSpeech(training().data.value.heart()))
     }
 
     private var rounds:List<String?> = emptyList()
@@ -166,7 +166,7 @@ class TrainingService : Service(), LocationListener {
         val builder=Notification.Builder(this,"active").setSmallIcon(R.drawable.notification_runner)
             .setContentTitle((if(paused) "Pausiert · " else "")+(x?.str("name") ?: s.title())+left)
             .setContentText(clock(s.optLong("elapsed"))+" · "+s.distance()+
-                if(s.has("pulseBpm") && !paused) " · "+s.str("pulseBpm")+" bpm" else "")
+                if(s.has("pulseBpm") && !paused) " · "+training().data.value.heart().label(s.optInt("pulseBpm")) else "")
             .setOnlyAlertOnce(true).setOngoing(true)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags))
         if(!preparing) rounds.getOrNull(s.optInt("index"))?.let { builder.setSubText(it) }

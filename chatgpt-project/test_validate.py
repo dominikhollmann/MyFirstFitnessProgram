@@ -29,6 +29,26 @@ class PlanTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, message):
             self.verify()
 
+    def test_hfmax(self):
+        self.verify()
+        del self.plan["hfMax"]
+        self.rejected("benötigt hfMax")
+        self.state["hfMax"] = 185
+        self.verify()
+        self.plan = dict(version=2, basis="initial", hfMax=190)
+        self.verify()
+        for invalid in [True, 99, 251, "180", 180.5]:
+            self.plan["hfMax"] = invalid
+            with self.assertRaises(ValueError):
+                self.verify()
+
+    def test_percent_targets(self):
+        target = self.plan["neu"][1]["bloecke"][2]["abschnitte"][0]["intensitaet"]
+        for kind, low, high in [("puls", 65, 75), ("hfmax", 0, 60), ("hfmax", 75, 65), ("hfmax", 75, 101)]:
+            target.update(typ=kind, von=low, bis=high)
+            with self.assertRaises(ValueError):
+                self.verify()
+
     def test_pack_templates(self):
         self.state["packlisten"] = [dict(id="lauf", name="Lauf", sport="Laufen", dinge=["Schuhe"])]
         self.plan = dict(version=2, basis="initial", packlisten=dict(aendern=[

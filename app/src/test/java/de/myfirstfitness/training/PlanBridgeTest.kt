@@ -23,9 +23,9 @@ class PlanBridgeTest {
     }
     @Test fun rejectsBadData() {
         val raw=example()
-        for(bad in listOf(raw+" invalid",raw.replace("initial","alt"),raw.replace("115","200"),
+        for(bad in listOf(raw+" invalid",raw.replace("initial","alt"),raw.replace("64","80"),
             raw.replace("minuten","falschesFeld"),raw.replace("sekunden","wiederholungen"),
-            raw.replace("135","300"),raw.replace("2027-01-05","2020-01-05"),raw.replaceFirst("{","{\"version\":1,"))) {
+            raw.replace("75","101"),raw.replace("2027-01-05","2020-01-05"),raw.replaceFirst("{","{\"version\":1,"))) {
             assertThrows(Exception::class.java) { empty.parseChange(bad,today) }
         }
     }

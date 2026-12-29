@@ -1,6 +1,7 @@
 {
   "version": 2,
   "basis": "initial",
+  "hfMax": 180,
   "uebungen": {
     "neu": [{
       "id": "seitstuetz-links", "name": "Seitstütz links", "bereich": "Rumpf",
@@ -26,7 +27,7 @@
       "bloecke":[
         {"sport":"Schwimmen","abschnitte":[{"aufgabe":"Kraul","meter":400,"intensitaet":{"typ":"pace_100m","von":"02:00","bis":"02:15"}}]},
         {"sport":"Radfahren","abschnitte":[{"aufgabe":"Rad","minuten":20,"intensitaet":{"typ":"geschwindigkeit","von":20.5,"bis":23}}]},
-        {"sport":"Laufen","abschnitte":[{"aufgabe":"Auslaufen","meter":1500,"intensitaet":{"typ":"puls","von":115,"bis":135}}]}
+        {"sport":"Laufen","abschnitte":[{"aufgabe":"Auslaufen","meter":1500,"intensitaet":{"typ":"hfmax","von":64,"bis":75}}]}
       ]
     },
     {"datum":"2027-01-09","titel":"Verein","zeit":"10:00","bloecke":[{"sport":"Schwimmen"}]}

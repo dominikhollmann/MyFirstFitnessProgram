@@ -102,7 +102,7 @@ private val type=Typography(
             isAppearanceLightNavigationBars=!dark
         }
     }
-    CompositionLocalProvider(LocalBrand provides palette) {
+    CompositionLocalProvider(LocalBrand provides palette,LocalHeart provides records.heart()) {
         MaterialTheme(colorScheme=remember(palette){palette.scheme()},typography=type,
             shapes=Shapes(small=ControlShape,medium=ControlShape,large=CardShape,extraLarge=CardShape)) {
             TrainingHome(mode) { choice ->
@@ -128,7 +128,7 @@ private val type=Typography(
     Block {
         SettingsRow(Icons.Rounded.Notifications,"Morgenbericht","Montag bis Freitag und Wochenende") { open("Erinnerungen") }
         HorizontalDivider(color=LocalBrand.current.line)
-        SettingsRow(Icons.Rounded.Favorite,"Pulssensor","Bluetooth und Sprachhinweise") { open("Pulse") }
+        SettingsRow(Icons.Rounded.Favorite,"Puls und Sensor","HFmax, Anzeige, Bluetooth und Sprachhinweise") { open("Pulse") }
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Map,"Karte","MapTiler Outdoor · API-Schlüssel") { open("Karte") }
         HorizontalDivider(color=LocalBrand.current.line)

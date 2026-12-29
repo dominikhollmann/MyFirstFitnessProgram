@@ -18,6 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import org.json.JSONObject
 
 private data class Sensor(val address:String,val name:String,val advertised:Boolean=false)
@@ -90,10 +95,11 @@ private fun Context.savedSensor():Sensor? {
         }
     }
 
+    val display by rememberUpdatedState(db.heart())
     selected?.let { sensor ->
         DisposableEffect(sensor) {
             val link=PulseLink(app,sensor.address) { message,bpm ->
-                status=if(bpm==null) message else "Verbunden · $bpm bpm"
+                status=if(bpm==null) message else "Verbunden · "+display.label(bpm)
                 if(bpm!=null && saved?.address!=sensor.address) {
                     prefs.edit { putString("address",sensor.address); putString("name",sensor.name) }
                     saved=sensor
@@ -104,14 +110,15 @@ private fun Context.savedSensor():Sensor? {
         }
     }
 
-    PageTitle("Pulssensor")
+    PageTitle("Puls und Sensor")
+    HeartSettings(app,db)
     Block {
         Head(saved?.name ?: "Bluetooth-Puls")
         Note(if(saved==null) "Lege den Brustgurt an oder aktiviere die Bluetooth-Pulsübertragung am Sensor. Wähle dein Gerät aus. Der erste gültige Messwert speichert die Auswahl auf diesem Handy."
             else "Automatische Verbindung beim Trainingsstart. Zum Wechseln einen anderen Sensor suchen und auswählen.")
         if(selected!=null && selected?.address!=saved?.address) Text("Prüfe "+selected?.name)
         if(status.isNotEmpty()) Text(status)
-        if(selected!=null && saved?.address==selected?.address && status.endsWith(" bpm")) {
+        if(selected!=null && saved?.address==selected?.address && status.startsWith("Verbunden · ")) {
             Note("Sensor gespeichert. Du kannst jetzt zu Heute zurückkehren.")
         }
         if(selected!=null) {
@@ -140,11 +147,63 @@ private fun Context.savedSensor():Sensor? {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 group.forEach { seconds ->
                     FilterChip(selected=db.pulseDelay()==seconds,onClick={
-                        app.put("pulseSettings",JSONObject().put("delay",seconds))
+                        app.put("pulseSettings",(db["pulseSettings"]?.copyJson() ?: JSONObject()).put("delay",seconds))
                     },label={Text(if(seconds==0) "Aus" else "$seconds s")},modifier=Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+@Composable internal fun ZoneHeart(bpm:Int) {
+    val brand=LocalBrand.current
+    val heart=LocalHeart.current
+    val zone=heart.zone(bpm)
+    Icon(Icons.Rounded.Favorite,if(zone>0) "Pulszone $zone" else "Puls",Modifier.size(19.dp),
+        tint=heart.tint(bpm,if(bpm>0) brand.error else brand.muted,brand.dark))
+}
+
+@Composable private fun HeartSettings(app:TrainingApp,db:Data) {
+    val heart=db.heart()
+    val scope=rememberCoroutineScope()
+    var raw by remember(heart) { mutableStateOf(heart.maximum.takeIf { it>0 }?.toString().orEmpty()) }
+    var percent by remember(heart) { mutableStateOf(heart.percent) }
+    var message by remember { mutableStateOf("") }
+    val max=raw.toIntOrNull() ?: 0
+    val valid=max in hfRange
+    Block {
+        Head("Herzfrequenz")
+        OutlinedTextField(raw,{ if(it.length<=3 && it.all(Char::isDigit)) { raw=it; message="" } },
+            label={Text("Maximale Herzfrequenz (bpm)")},singleLine=true,modifier=Modifier.fillMaxWidth(),
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=raw.isNotEmpty() && !valid)
+        if(!valid) Note("Für Prozentanzeige und Pulszonen eine HFmax von 100 bis 250 bpm eintragen.")
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            FilterChip(selected=!percent,onClick={percent=false;message=""},label={Text("bpm")})
+            FilterChip(selected=percent,onClick={percent=true;message=""},enabled=valid,label={Text("% der HFmax")})
+        }
+        if(valid) {
+            val preview=HeartRate(max,percent)
+            Note("75 % der HFmax entsprechen rund "+((max*75+50)/100)+" bpm.")
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                for(i in 5..9) Column(horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Icon(Icons.Rounded.Favorite,null,Modifier.size(20.dp),
+                        tint=preview.tint((max*(i*10+5)+50)/100,LocalBrand.current.muted,LocalBrand.current.dark))
+                    Note("ab "+(i*10)+" %")
+                }
+            }
+        }
+        if(valid && (heart.maximum!=max || percent!=heart.percent)) {
+            OutlinedButton(onClick={
+                scope.launch {
+                    message=try {
+                        app.saveHeart(max,percent,db.plan().revision())
+                        "Gespeichert"
+                    } catch(e:IllegalArgumentException) { e.message ?: "Bitte Eingabe prüfen." }
+                    catch(_:Exception) { "Speichern fehlgeschlagen." }
+                }
+            },modifier=Modifier.fillMaxWidth()) { Text("Herzfrequenz speichern") }
+        }
+        if(message.isNotEmpty()) Note(message)
     }
 }
 
@@ -158,12 +217,12 @@ private fun Context.savedSensor():Sensor? {
         bpm>step.optInt("high") -> " · Zu hoch"
         else -> " · Im Ziel"
     }
-    if(target) Note("Zielpuls "+step.str("low")+"–"+step.str("high")+" bpm")
+    if(target) Note("Zielpuls "+LocalHeart.current.target(step))
     if(s.optBoolean("complete")) return
     val paused=s.optBoolean("paused")
     val text=when {
         paused -> "Pulsmessung pausiert"
-        bpm>0 -> "$bpm bpm$band"
+        bpm>0 -> LocalHeart.current.label(bpm)+band
         else -> s.str("pulseState").ifEmpty { "Kein Pulssensor eingerichtet" }
     }
     val color=when {
@@ -171,14 +230,17 @@ private fun Context.savedSensor():Sensor? {
         target && bpm !in step.optInt("low")..step.optInt("high") -> LocalBrand.current.warning
         else -> MaterialTheme.colorScheme.primary
     }
-    Text(text,color=color,fontWeight=if(paused || bpm==0) FontWeight.Normal else FontWeight.Bold)
+    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        if(bpm>0 && !paused) ZoneHeart(bpm)
+        Text(text,color=color,fontWeight=if(paused || bpm==0) FontWeight.Normal else FontWeight.Bold)
+    }
 }
 
 @Composable internal fun PulseReport(summary:JSONObject) {
     Block {
         Head("Puls")
-        Text(listOfNotNull(summary.optInt("avgBpm").takeIf { it>0 }?.let { "Ø $it bpm" },
-            summary.optInt("maxBpm").takeIf { it>0 }?.let { "Max. $it bpm" }).joinToString("  ·  "))
+        Text(listOfNotNull(summary.optInt("avgBpm").takeIf { it>0 }?.let { "Ø "+LocalHeart.current.label(it) },
+            summary.optInt("maxBpm").takeIf { it>0 }?.let { "Max. "+LocalHeart.current.label(it) }).joinToString("  ·  "))
         Note((if(summary.has("measuredSeconds")) clock(summary.optLong("measuredSeconds"))+" gemessen · " else "")+
             summary.str("count")+" Messwerte")
         if(summary.has("inTargetSeconds")) {

@@ -33,14 +33,16 @@ private fun JSONObject.shortTask(time:Long=0,meters:Double=0.0):String {
 
 private fun JSONObject.nextTask()=steps().getOrNull(optInt("index")+1)?.shortTask()
 
-internal fun JSONObject.sectionSpeech():String {
+internal fun JSONObject.sectionSpeech(heart:HeartRate=HeartRate()):String {
     val step=currentStep() ?: return title()
     val current=when {
         step.optBoolean("transition") -> step.str("name").sentence()+" Bestätige am Handy, sobald du bereit bist."
         step.str("cue").isNotBlank() && !step.has("resumeReps") -> step.str("cue").sentence()
         else -> step.shortTask(phaseTime(),optDouble("meters",0.0)-optDouble("startMeters",0.0))
     }
-    val target=step.spokenIntensity().sentence()
+    val target=if(step.has("low") && heart.percent)
+        "Zielpuls "+heart.target(step).replace("–"," bis ").replace("%","Prozent der maximalen Herzfrequenz")+"."
+        else step.spokenIntensity().sentence()
     return listOfNotNull(current,target.takeIf { it.isNotBlank() },nextTask()?.let { "Danach $it" }).joinToString(" ")
 }
 

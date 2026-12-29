@@ -158,7 +158,7 @@ import java.time.format.DateTimeFormatter
         s.items("blockResults").forEach { b ->
             Text(b.str("sport")+" · "+b.recordedTime()+
                 (if(b.optDouble("meters",0.0)>0) " · "+b.distance() else "")+
-                (b.optJSONObject("heartRate")?.let { " · Ø "+it.str("avgBpm")+" bpm" } ?: ""))
+                (b.optJSONObject("heartRate")?.let { " · Ø "+LocalHeart.current.label(it.optInt("avgBpm")) } ?: ""))
         }
     }
     if(!s.withSwim()) TextButton(onClick={editing=!editing;error=""}) {Text(if(editing) "Änderungen an Messwerten verwerfen" else "Dauer und Strecke bearbeiten")}
@@ -173,7 +173,7 @@ import java.time.format.DateTimeFormatter
     if(s.steps().any { it.has("actual") }) Block { s.steps().filter { it.has("actual") }.forEach {
         Text(it.str("name")+" · "+(if(it.has("actualReps")) it.str("actualReps")+" ×" else clock(it.optLong("actual")))+
             (if(it.optDouble("actualMeters",0.0)>0) " · "+distanceLabel(it.optLong("actualMeters")) else "")+
-            (it.optJSONObject("heartRate")?.let { rate -> " · Ø "+rate.str("avgBpm")+" bpm" } ?: ""))
+            (it.optJSONObject("heartRate")?.let { rate -> " · Ø "+LocalHeart.current.label(rate.optInt("avgBpm")) } ?: ""))
     } }
     Block {
         Head(if(ask) "War das dein geplantes Training?" else "Zuordnung")

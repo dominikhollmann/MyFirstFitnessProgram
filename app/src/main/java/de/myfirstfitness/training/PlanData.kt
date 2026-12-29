@@ -45,7 +45,7 @@ internal fun Data.trainingContext(today:LocalDate):JSONObject {
     val done=history.map { it.str("planId") }.toSet()
     val sessions=plan().items("sessions").filter { it.str("date")>=start }.map {
         val id=it.str("id")
-        it.driveSession().put("status",when {
+        it.driveSession(plan().optInt("hfMax")).put("status",when {
             id in done -> "erfasst"
             containsKey("skip:$id") -> "ausgefallen"
             it.str("date")<today.toString() -> "ungeklärt"
@@ -63,7 +63,7 @@ internal fun Data.trainingContext(today:LocalDate):JSONObject {
             .put("heartRate",log.optJSONObject("heartRate")?.fields("avgBpm maxBpm measuredSeconds belowSeconds inTargetSeconds aboveSeconds"))
             .put("bloecke",JSONArray(log.results().map { it.publicMetrics() }))
             .put("status",status(log)).put("steps",JSONArray(log.steps().map {
-                it.fields("name actual actualMeters actualReps low high minMps maxMps exercise sport blockIndex")
+                it.fields("name actual actualMeters actualReps lowPct highPct minMps maxMps exercise sport blockIndex")
                     .put("heartRate",it.publicMetrics().optJSONObject("heartRate"))
             }))
     }
@@ -96,7 +96,7 @@ internal fun Data.applyPlanDelta(answer:JSONObject,today:LocalDate,catalogChange
     val updates=answer.getJSONArray("upsert").rows()
     val deleted=answer.getJSONArray("remove")
     val goal=answer.optJSONObject("goal")
-    if(updates.isEmpty() && deleted.length()==0 && goal==null && !catalogChange && !answer.has("packlisten")) return null
+    if(updates.isEmpty() && deleted.length()==0 && goal==null && !catalogChange && !answer.has("packlisten") && !answer.has("hfMax")) return null
     val entries=current.items("sessions").associateBy { it.str("id") }.toMutableMap()
     val seen=mutableSetOf<String>()
     val locked=logs().map { it.str("planId") }.toSet()+get("active")?.str("planId")
@@ -122,7 +122,16 @@ internal fun Data.applyPlanDelta(answer:JSONObject,today:LocalDate,catalogChange
         entries[id]=s
     }
     val result=JSONObject().put("schemaVersion",1).put("basePlanId",current.optString("proposalId","initial"))
-        .put("proposalId","ai-"+UUID.randomUUID()).put("sessions",JSONArray(entries.values.toList()))
+        .put("proposalId","ai-"+UUID.randomUUID())
+    val maximum=if(answer.has("hfMax")) answer.num("hfMax",hfRange) else current.optInt("hfMax")
+    if(maximum in hfRange) result.put("hfMax",maximum)
+    for((id,session) in entries) {
+        if(id in locked || containsKey("skip:$id") || session.str("date")<today.toString()) continue
+        if(id in seen || maximum!=current.optInt("hfMax")) {
+            entries[id]=session.copyJson().apply { applyHeartTargets(maximum) }
+        }
+    }
+    result.put("sessions",JSONArray(entries.values.toList()))
     result.put("packlisten",answer.optJSONArray("packlisten") ?: current.optJSONArray("packlisten"))
     if(goal!=null) result.put("config",JSONObject().put("goal",goal.fields("label date")))
     return readPlan(result.toString(),current)
