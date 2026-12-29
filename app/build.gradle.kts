@@ -19,6 +19,9 @@ android {
         versionCode = buildNumber ?: 1
         versionName = if (buildNumber == null) "0.2.0-dev" else "0.2.$buildNumber"
     }
+    if (providers.gradleProperty("trainingUiTest").orNull == "true") {
+        buildTypes.getByName("debug").applicationIdSuffix = ".uitest"
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

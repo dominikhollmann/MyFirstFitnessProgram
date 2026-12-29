@@ -8,3 +8,9 @@ Unter **Heute** findest du deinen Tagesplan und die Übungsbibliothek. Der Kalen
 4. Zur App zurückkehren oder unter **Einstellungen → Google Drive** auf **Jetzt abgleichen** tippen. Die App prüft den Vorschlag erneut und übernimmt gültige Änderungen automatisch. Bei Fehlern bleibt der bisherige Plan erhalten.
 
 Die letzte Änderung und die Möglichkeit zur Wiederherstellung findest du ebenfalls in den Drive-Einstellungen. Bereits aufgezeichnete Einheiten bleiben geschützt.
+
+## Technische Quellen
+
+Für den eingerichteten Drive-Workflow liest ChatGPT zuerst `My TrAIner/KI-System/version.json` und prüft die dort angegebenen Dateien anhand von Größe und SHA-256. So können bestehende Chats mit „Quellen aktualisieren“ die aktuelle Fassung von `Datenformat.md`, `schema.json` und `validate.py` verwenden. Bei einer Abweichung keine Änderungen schreiben. Die Android-App benötigt nur die beiden Trainingsdokumente.
+
+Für Pulsziele Prozent der HFmax angeben. Der Export enthält aktuelle Aktivitäten ab heute minus 28 Tagen, ältere Wochenwerte und höchstens zwölf zuletzt erfasste Leistungen pro Übung. Persönliche Notizen und Knieverlauf können enthalten sein. GPS-Koordinaten und einzelne Pulsproben bleiben lokal.

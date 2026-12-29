@@ -36,6 +36,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Planprüfung mit synthetischen Trainingsdaten
         if: steps.proof.outputs.fast != 'true'
         run: |
@@ -43,10 +45,10 @@ jobs:
           python3 -B -m unittest discover -s chatgpt-project -p 'test_*.py'
       - name: Tests, Lint und Release-APK
         if: steps.proof.outputs.fast != 'true'
-        run: ./gradlew testDebugUnitTest lintDebug lintRelease assembleRelease -PtrainingBuild="$GITHUB_RUN_NUMBER" --continue --stacktrace
+        run: ./gradlew --build-cache testDebugUnitTest lintDebug lintRelease assembleRelease -PtrainingBuild="$GITHUB_RUN_NUMBER" --continue --stacktrace
       - name: Release-APK aus geprüftem main bauen
         if: steps.proof.outputs.fast == 'true'
-        run: ./gradlew assembleRelease -PtrainingBuild="$GITHUB_RUN_NUMBER" --stacktrace
+        run: ./gradlew --build-cache assembleRelease -PtrainingBuild="$GITHUB_RUN_NUMBER" --stacktrace
       - uses: actions/upload-artifact@v7
         if: always() && steps.proof.outputs.fast != 'true'
         with:

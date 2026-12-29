@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Headless, [switch]$Build, [switch]$NoInstall)
+param([switch]$Headless, [switch]$Build, [switch]$NoInstall, [switch]$UiTest)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $env:ANDROID_HOME = Join-Path $root 'work/sdk'
@@ -16,10 +16,15 @@ $name = 'TrainingPixel'
 if (!(Test-Path $emulator) -or !(Test-Path (Join-Path $env:ANDROID_AVD_HOME "$name.ini"))) {
     throw 'TrainingPixel fehlt. Bitte zuerst die Testumgebung laut docs/PC-TEST.md einrichten.'
 }
-if ($Build -or (!$NoInstall -and !(Test-Path $apk))) {
+if ($UiTest -and $NoInstall) { throw 'UiTest requires its own debug APK.' }
+$package=if ($UiTest) { 'de.myfirstfitness.training.uitest' } else { 'de.myfirstfitness.training' }
+$metadata=Join-Path (Split-Path $apk) 'output-metadata.json'
+if ($Build -or $UiTest -or (!$NoInstall -and (!(Test-Path $apk) -or !(Test-Path $metadata) -or
+    (Get-Content $metadata -Raw | ConvertFrom-Json).applicationId -ne $package))) {
     Push-Location $root
     try {
-        & .\gradlew.bat assembleDebug
+        $variant=if ($UiTest) { 'true' } else { 'false' }
+        & .\gradlew.bat assembleDebug --build-cache "-PtrainingUiTest=$variant"
         if ($LASTEXITCODE) {throw 'Build fehlgeschlagen.'}
     } finally { Pop-Location }
 }
@@ -47,4 +52,5 @@ if (!$NoInstall) {
     & $adb -s $serial install -r -t -g $apk
     if ($LASTEXITCODE) { throw 'Installation fehlgeschlagen.' }
 }
-& $adb -s $serial shell am start -W -n de.myfirstfitness.training/.MainActivity
+& $adb -s $serial shell am start -W -n "$package/de.myfirstfitness.training.MainActivity"
+if ($LASTEXITCODE) { throw 'App-Start fehlgeschlagen.' }

@@ -50,8 +50,10 @@ internal fun JSONObject.safeFields(keys:String)=JSONObject().also { out ->
 
 internal fun Data.driveSummary(today:LocalDate,status:String):JSONObject {
     val context=trainingContext(today)
-    val catalog=library().map { e ->
-        e.definition().put("leistungen",JSONArray(performances(e).take(12)))
+    val exercises=library()
+    val scores=recentPerformances(exercises,12)
+    val catalog=exercises.map { e ->
+        e.definition().put("leistungen",JSONArray(scores[e.str("exercise")].orEmpty()))
     }
     return context.put("basis",plan().revision()).put("status",status)
         .put("hfMax",plan().optInt("hfMax").takeIf { it in hfRange } ?: JSONObject.NULL)

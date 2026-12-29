@@ -25,7 +25,7 @@ Nach der Synchronisation der Uhr mit Garmin Connect ruft My TrAIner die Aufzeich
 
 Wähle Zeitraum, Sportart und bei Bedarf **Mit Plan** oder **Ohne Plan**. Tippe auf einen Balken, um die Summe und die Sportanteile für diesen Zeitraum zu sehen. Erneutes Antippen hebt die Auswahl auf. Die Legende öffnet die jeweilige Sportart. Die übrigen Karten beziehen sich auf den gesamten gewählten Zeitraum.
 
-Bei Laufen und Radfahren zeigt der Tempovergleich bevorzugt flache Abschnitte mit maximal 1 % Steigung oder Gefälle und 140–150 bpm. Dies ist ein einheitlicher Vergleichsbereich und keine Trainingsvorgabe. Fehlen solche Messwerte, zeigt die App das Durchschnittstempo aus Einheiten mit Strecke und Zeit. Beim Krafttraining zählt der beste aufgezeichnete Satz der ausgewählten Übung. Einzelne Aufzeichnungen kannst du im Kalender öffnen, bearbeiten und löschen.
+Bei Laufen und Radfahren zeigt der Tempovergleich bevorzugt flache Abschnitte mit maximal 1 % Steigung oder Gefälle und 140–150 bpm. Bei Prozentanzeige wird dieser feste Bereich umgerechnet. Dies ist ein einheitlicher Vergleichsbereich und keine Trainingsvorgabe. Fehlen solche Messwerte, zeigt die App das Durchschnittstempo aus Einheiten mit Strecke und Zeit. Beim Krafttraining zählt der beste aufgezeichnete Satz der ausgewählten Übung. Einzelne Aufzeichnungen kannst du im Kalender öffnen, bearbeiten und löschen.
 
 ## ChatGPT-Projekt öffnen
 
@@ -61,13 +61,19 @@ Während der Aufzeichnung zeigt die App Intensität und Restzeit oder Reststreck
 
 Pro Abschnitt gilt höchstens ein Zielbereich. Nur die gewählte Größe steuert die Hinweise. Der zweite Messwert dient zur Orientierung.
 
-## Bluetooth-Pulssensor
+Bei kombinierten Einheiten zählt die Halbzeit pro Lauf- oder Radblock, sofern ein Zeit- oder Streckenziel berechenbar ist. Für Kraftblöcke gibt es keine Halbzeitansage.
+
+Nach dem Training und über den Kalender zeigen die Details den Verlauf mit Abschnittsgrenzen, Puls, Pace beim Laufen oder km/h beim Radfahren und bei ausreichenden Daten das Höhenprofil. Für die Karte mit der Strecke in der Sportfarbe unter **Einstellungen → Karte** einen eigenen MapTiler-Schlüssel einrichten.
+
+## Puls und Sensor
+
+Unter **Einstellungen → Puls und Sensor** die maximale Herzfrequenz in bpm eintragen (100–250). Damit lassen sich Pulsanzeigen zwischen bpm und Prozent der HFmax umschalten. Die Herzfarbe zeigt während des Trainings die Zone an. Im Planformat werden Pulsziele als Prozent der HFmax angegeben. ChatGPT kann auch die HFmax über den Planabgleich ändern.
 
 1. Brustgurt anlegen oder die Bluetooth-LE-Pulsübertragung am Sensor aktivieren. Das Gerät muss den Heart Rate Service (0x180D) mit Heart Rate Measurement (0x2A37) anbieten.
-2. Unter **Einstellungen → Pulssensor** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
+2. Unter **Einstellungen → Puls und Sensor** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
 3. Bei neuen Einheiten wartet die App auf den eingerichteten Pulssensor und bei Outdoor-Training mit freigegebenem GPS auf eine aktuelle Position. Erst dann beginnen Trainingszeit, Abschnitt und Aufzeichnung. **Sofort starten** überspringt das Warten und lässt die Suche weiterlaufen. **Abbrechen** beendet die Vorbereitung ohne Eintrag. Nach Signalverlust läuft die Einheit weiter und die App versucht erneut, den Sensor zu erreichen. Nach zehn Sekunden ohne Messwert meldet die App den Ausfall und später den erneuten Empfang per Sprache. Bei manueller Pause werden keine Pulswerte gespeichert.
 
-Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 15 Sekunden durchgehend außerhalb des Bereichs folgt ein Sprachhinweis. Die Verzögerung lässt sich unter **Pulssensor** anpassen oder abschalten. Die Detailansicht zeigt Durchschnitt, Maximum, Messdauer und bei Zielvorgaben die Zeit darunter, darin und darüber. Längere Messlücken werden nicht aufgefüllt. Das Trainingsdaten-Dokument enthält die Zusammenfassung, keine einzelnen Pulswerte oder Bluetooth-Adressen.
+Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 15 Sekunden durchgehend außerhalb des Bereichs folgt ein Sprachhinweis. Die Verzögerung lässt sich unter **Puls und Sensor** anpassen oder abschalten. Die Detailansicht zeigt Durchschnitt, Maximum, Messdauer und bei Zielvorgaben die Zeit darunter, darin und darüber. Längere Messlücken werden nicht aufgefüllt. Das Trainingsdaten-Dokument enthält die Zusammenfassung, keine einzelnen Pulswerte oder Bluetooth-Adressen.
 
 ## Schwimmen
 
@@ -75,7 +81,7 @@ Vor dem Training unter **Heute → Training ansehen** den Ablauf mit Bahnen und 
 
 ## Einstellungen
 
-Das Zahnrad oben rechts öffnet die Einstellungen. Unter **Morgenbericht** lassen sich die Benachrichtigung ein- und ausschalten und zwei Uhrzeiten festlegen, eine für Montag bis Freitag und eine für das Wochenende. Beim Ausschalten bleiben beide Zeiten gespeichert. Erinnerungen an einzelne Trainings bleiben unabhängig davon aktiv. Den Bericht mit Packliste und Tagescheck öffnest du weiterhin unter **Heute**.
+Das Zahnrad oben rechts öffnet die Einstellungen. Unter **Darstellung** wählst du System, Hell oder Dunkel. Die installierte Version steht am Ende der Einstellungen. Unter **Morgenbericht** lassen sich die Benachrichtigung ein- und ausschalten und zwei Uhrzeiten festlegen, eine für Montag bis Freitag und eine für das Wochenende. Beim Ausschalten bleiben beide Zeiten gespeichert. Erinnerungen an einzelne Trainings bleiben unabhängig davon aktiv. Den Bericht mit Packliste und Tagescheck öffnest du weiterhin unter **Heute**.
 
 Unter **Darstellung** wählst du den Farbmodus. **System** folgt der Android-Einstellung. **Hell** und **Dunkel** bleiben auch nach einem Neustart aktiv.
 
@@ -93,15 +99,15 @@ Offene Trainings vorher abschließen oder verwerfen. Vor dem Ersetzen Datum und 
 
 ## Entwicklung
 
-Benötigt werden JDK 17, Android SDK Platform 36 und Build Tools 35.0.0. Android ab API 30. Das Ziel-SDK ist 36. Tests auf einem physischen Android-17-Gerät sind separat erforderlich.
+Benötigt werden JDK 17, Android SDK Platform 37.1 und die zu Gradle passenden Build Tools. Android ab API 30. Das Ziel-SDK ist 36. Tests auf einem physischen Android-17-Gerät sind separat erforderlich.
 
 ```powershell
-.\gradlew.bat testDebugUnitTest lintDebug assembleDebug
+.\gradlew.bat --build-cache testDebugUnitTest lintDebug assembleDebug
 ```
 
 Unter Linux und macOS stattdessen `./gradlew` verwenden. Die lokale Debug-APK liegt unter `app/build/outputs/apk/debug/app-debug.apk`. Sie nutzt einen separaten Debug-Schlüssel und prüft keine Updates.
 
-Für Tests unter Windows gibt es ein [lokales virtuelles Pixel und automatisierte Bedienungstests](docs/PC-TEST.md).
+Die [Entwicklungsdokumentation](docs/DEVELOPMENT.md) beschreibt Architektur, Tests, Performance und Release-Prozess. Für Tests unter Windows gibt es ein [lokales virtuelles Pixel und automatisierte Bedienungstests](docs/PC-TEST.md).
 
 ## Updates
 

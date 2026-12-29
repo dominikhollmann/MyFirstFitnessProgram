@@ -55,10 +55,10 @@ import org.json.*
             Note(e.str("area")+" · "+when(e.kind()) { "seconds"->"Dauer"; "reps"->"Wiederholungen"; "meters"->"Strecke"; else->"Manuell" })
             if(selected==id) {
                 Guide(e)
-                val history=db.performances(e)
+                val history=remember(db,id) { db.performances(e) }
                 if(history.isNotEmpty()) {
                     Head("Letzte Leistungen")
-                    history.take(10).forEach { Note(it) }
+                    history.forEach { Note(it) }
                 }
                 val kind=e.kind()!!
                 var value by rememberSaveable { mutableStateOf(e.str(kind)) }

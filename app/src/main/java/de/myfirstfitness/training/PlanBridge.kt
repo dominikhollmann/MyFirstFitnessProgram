@@ -29,19 +29,28 @@ internal fun Data.library():List<JSONObject> {
 }
 internal fun JSONObject.words(key:String)=optJSONArray(key)?.let { a -> List(a.length()){a.getString(it)} }.orEmpty()
 internal fun JSONObject.kind()=listOf("seconds","meters","reps","manual").firstOrNull { has(it) } ?: str("targetKind").takeIf { it in kinds.values }
-internal fun Data.performances(e:JSONObject)=logs().mapNotNull { log ->
-    val sets=log.steps().filter { x ->
-        x.has("actual") && (x.str("exercise")==e.str("exercise") ||
-            (!x.has("exercise") && e.str("exercise").startsWith("standard-") && x.str("name")==e.str("name")))
-    }
-    if(sets.isEmpty()) null else log.str("date")+" · "+sets.joinToString(" / ") { x ->
-        when {
-            x.has("actualReps") -> x.str("actualReps")+" ×"
-            x.has("meters") -> x.optDouble("actualMeters",0.0).toInt().toString()+" m"
-            else -> clock(x.optLong("actual"))
+// Resolve old records by standard name only when the step has no exercise ID.
+internal fun Data.recentPerformances(catalog:List<JSONObject>,limit:Int):Map<String,List<String>> {
+    val ids=catalog.map { it.str("exercise") }.toSet()
+    val legacy=catalog.filter { it.str("exercise").startsWith("standard-") }.associate { it.str("name") to it.str("exercise") }
+    val result=mutableMapOf<String,MutableList<String>>()
+    for(log in logs()) {
+        val sets=mutableMapOf<String,MutableList<String>>()
+        for(x in log.steps()) {
+            if(!x.has("actual")) continue
+            val id=if(x.has("exercise")) x.str("exercise") else legacy[x.str("name")] ?: continue
+            if(id !in ids || (result[id]?.size ?: 0)>=limit) continue
+            sets.getOrPut(id) { mutableListOf() }.add(when {
+                x.has("actualReps") -> x.str("actualReps")+" ×"
+                x.has("meters") -> x.optDouble("actualMeters",0.0).toInt().toString()+" m"
+                else -> clock(x.optLong("actual"))
+            })
         }
+        for((id,values) in sets) result.getOrPut(id) { mutableListOf() }.add(log.str("date")+" · "+values.joinToString(" / "))
     }
+    return result
 }
+internal fun Data.performances(e:JSONObject)=recentPerformances(listOf(e),10)[e.str("exercise")].orEmpty()
 internal data class PlanChange(val plan:JSONObject,val library:List<JSONObject>)
 
 // Android's JSONObject accepts comments, unquoted strings and trailing text. Reject those before import.
