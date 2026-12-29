@@ -67,7 +67,7 @@ import org.json.JSONObject
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).background(LocalBrand.current.tint(accent),CircleShape),Alignment.Center) {
                     Icon(when {
-                        rest -> Icons.Rounded.Coffee
+                        rest -> setRestIcon
                         strength!=null -> Icons.Rounded.FitnessCenter
                         sport=="Laufen" -> Icons.AutoMirrored.Rounded.DirectionsRun
                         else -> Icons.AutoMirrored.Rounded.DirectionsBike
