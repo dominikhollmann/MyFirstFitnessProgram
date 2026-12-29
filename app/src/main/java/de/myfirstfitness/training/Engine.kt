@@ -70,9 +70,3 @@ fun movement(distance:Float, seconds:Double, accuracy:Float, previousAccuracy:Fl
     if(speed!=null && distance>speed*seconds*2.5+error) return FixAction.HOLD
     return FixAction.COUNT
 }
-
-fun warning(name:String, duration:Long, remaining:Long):String? {
-    if(duration<=10 || remaining!=10L) return null
-    return if (name.contains("Pause",true) || name.contains("Erholung",true))
-        "Noch zehn Sekunden. Mach dich bereit." else "Noch zehn Sekunden."
-}
