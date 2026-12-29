@@ -110,7 +110,12 @@ import kotlin.math.*
             }
         }
         if(part.report.has("ascentM")) Note("↗ "+part.report.optDouble("ascentM").roundToInt()+" m Aufstieg   ↘ "+
-            part.report.optDouble("descentM").roundToInt()+" m Abstieg")
+            part.report.optDouble("descentM").roundToInt()+" m Abstieg"+when(part.report.str("heightSource")) {
+                "barometer" -> " · Barometer"
+                "gps" -> " · GPS"
+                "mixed" -> " · GPS + Barometer"
+                else -> ""
+            })
     }
     val splits=part.report.items("splits")
     if(splits.isNotEmpty()) Block {

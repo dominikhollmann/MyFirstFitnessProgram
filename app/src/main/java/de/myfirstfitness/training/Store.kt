@@ -15,7 +15,8 @@ data class Entry(@PrimaryKey val key: String, val data: String)
 
 @Entity(primaryKeys = ["session","stamp"])
 data class Point(val session: String, val stamp: Long, val latitude: Double, val longitude: Double,
-                 val altitude: Double?, val accuracy: Float, val speed: Float?)
+                 val altitude: Double?, val accuracy: Float, val speed: Float?,
+                 val pressureHpa:Float?=null, val verticalAccuracy:Float?=null, val speedAccuracy:Float?=null)
 
 @Dao
 interface Journal {
@@ -44,8 +45,8 @@ interface Journal {
     @Query("SELECT * FROM Point WHERE session=:id ORDER BY stamp") suspend fun route(id: String): List<Point>
 }
 
-@Database(entities = [Entry::class, Point::class, Pulse::class], version = 2,
-    autoMigrations=[AutoMigration(from=1,to=2)])
+@Database(entities = [Entry::class, Point::class, Pulse::class], version = 3,
+    autoMigrations=[AutoMigration(from=1,to=2),AutoMigration(from=2,to=3)])
 abstract class TrainingDb : RoomDatabase() {
     abstract fun journal(): Journal
 }

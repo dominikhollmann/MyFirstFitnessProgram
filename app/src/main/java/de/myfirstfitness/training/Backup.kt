@@ -11,7 +11,7 @@ import org.json.JSONObject
 internal data class BackupInfo(val created:Long,val trainings:Int,val points:Int,val checksum:List<Byte>,val pulses:Int)
 
 private const val MAGIC="MyTrAIner"
-private const val VERSION=2
+private const val VERSION=3
 private const val MAX_RECORD=8_000_000
 private const val MAX_RECORDS=200_000
 private const val MAX_TOTAL=128_000_000L
@@ -92,6 +92,10 @@ internal suspend fun writeBackup(output:OutputStream,entries:List<Entry>,mode:Ap
             out.writeFloat(p.accuracy)
             out.writeBoolean(p.speed!=null)
             p.speed?.let(out::writeFloat)
+            for(value in listOf(p.pressureHpa,p.verticalAccuracy,p.speedAccuracy)) {
+                out.writeBoolean(value!=null)
+                value?.let(out::writeFloat)
+            }
         }
         written+=batch.size
     }
@@ -150,11 +154,14 @@ internal suspend fun readBackup(input:InputStream, save:suspend (Entry)->Unit={}
     var remaining=points
     while(remaining>0) {
         val batch=List(minOf(1000,remaining)) {
+            fun optional()=if(version>=3 && reader.readBoolean()) reader.readFloat() else null
             val p=Point(reader.readUTF(),reader.readLong(),reader.readDouble(),reader.readDouble(),
                 if(reader.readBoolean()) reader.readDouble() else null,reader.readFloat(),
-                if(reader.readBoolean()) reader.readFloat() else null)
+                if(reader.readBoolean()) reader.readFloat() else null,optional(),optional(),optional())
             require(p.latitude in -90.0..90.0 && p.longitude in -180.0..180.0 &&
-                p.accuracy.isFinite() && p.altitude?.isFinite()!=false && p.speed?.isFinite()!=false)
+                p.accuracy.isFinite() && p.altitude?.isFinite()!=false && p.speed?.isFinite()!=false &&
+                p.pressureHpa?.let { it in 300f..1100f }!=false && p.verticalAccuracy?.isFinite()!=false &&
+                p.speedAccuracy?.isFinite()!=false)
             p
         }
         track(batch)

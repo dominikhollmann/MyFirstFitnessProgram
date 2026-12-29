@@ -55,7 +55,7 @@ internal fun JSONObject.detailParts(points:List<Point>,samples:List<Pulse>):List
             val speed=number(4)
             val seconds=row.getDouble(1)
             val tempo=if(span.sport=="Laufen") {
-                if(speed!=null && meters!=null && meters>0) seconds*1000/meters else null
+                if(speed!=null && speed>0) 3600/speed else null
             } else speed
             val change=number(5)?.let { it-row.getDouble(6) }
             height+=change ?: 0.0

@@ -62,7 +62,7 @@ internal class EnduranceMetrics(s:JSONObject) {
     val pulseFirst=step?.has("low")==true || (!speedGoal && (s.has("pulseState") || bpm!=null))
     private val pulse=Readout("Puls",bpm?.toString() ?: "–","bpm")
     private val tempo=if(pace) Readout("Pace",speed?.takeIf { it>0.1 }?.let {
-        clock((1000/it).roundToLong()).removePrefix("0")
+        clock((200/it).roundToLong()*5).removePrefix("0")
     } ?: "–","min/km") else Readout("Geschwindigkeit",speed?.let { decimal(it*3.6) } ?: "–","km/h")
     val primary=if(pulseFirst) pulse else tempo
     val other=if(pulseFirst) tempo else pulse

@@ -54,7 +54,7 @@ internal fun JSONObject.speedLabel(speed:Double):String {
     val i=optJSONObject("intensity") ?: return ""
     if(speed<=0.1) return "–"
     return (when(i.str("typ")) {
-        "pace_km" -> clock((1000/speed).roundToLong())
+        "pace_km" -> clock((200/speed).roundToLong()*5)
         "pace_100m" -> clock((100/speed).roundToLong())
         else -> "%.1f".format(speed*3.6)
     })+i.unitLabel()
@@ -65,16 +65,21 @@ internal class SpeedGuide {
     private val samples=ArrayDeque<Pair<Long,Double>>()
     private var since=0L
     private var direction=0
-    fun accept(step:JSONObject?,ms:Long,speed:Double):Pair<Double?,String?> {
-        if(!speed.isFinite() || speed<0 || samples.lastOrNull()?.let { ms<=it.first }==true) return null to null
-        if(samples.isNotEmpty() && ms-samples.last().first>5000) {
+    fun accept(step:JSONObject?,ms:Long,meters:Double):Pair<Double?,String?> {
+        if(!meters.isFinite() || meters<0 || samples.lastOrNull()?.let { ms<=it.first }==true) return null to null
+        if(samples.isNotEmpty() && (ms-samples.last().first>5000 || meters<samples.last().second)) {
             samples.clear()
             direction=0
         }
-        samples.addLast(ms to speed)
-        while(ms-samples.first().first>10000) samples.removeFirst()
-        if(ms-samples.first().first<5000) return null to null
-        val avg=samples.map { it.second }.average()
+        samples.addLast(ms to meters)
+        val cutoff=ms-15000
+        while(samples.size>1 && samples[1].first<=cutoff) samples.removeFirst()
+        val (first,distance)=samples.first()
+        if(ms-first<5000) return null to null
+        val start=maxOf(cutoff,first)
+        val (second,next)=samples[1]
+        val baseline=distance+(next-distance)*(start-first)/(second-first)
+        val avg=(meters-baseline)*1000/(ms-start)
         if(step==null || !step.has("minMps")) return avg to null
         val band=when {
             avg<step.getDouble("minMps") -> -1

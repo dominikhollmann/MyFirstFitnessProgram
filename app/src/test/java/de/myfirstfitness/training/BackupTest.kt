@@ -22,7 +22,7 @@ class BackupTest {
         Entry("coachMsg:a",JSONObject().put("message","a".repeat(70000)).toString()),
         Entry("coachDraft",JSONObject().put("answer",JSONObject()).put("base","initial").put("raw",plan.toString()).toString())
     )
-    private val points=List(2001) { Point(id,it.toLong(),50.0,8.0,if(it==1) null else 42.0,3f,null) }
+    private val points=List(2001) { Point(id,it.toLong(),50.0,8.0,if(it==1) null else 42.0,3f,null,1010f,4f,0.2f) }
     private fun encode(rows:List<Entry> = entries):ByteArray=runBlocking {
         val buffer=ByteArrayOutputStream()
         val batches=points.chunked(500).iterator()
@@ -31,13 +31,20 @@ class BackupTest {
     }
     private fun preview(bytes:ByteArray)=runBlocking { readBackup(bytes.inputStream()) }
 
-    @Test fun legacyBackupWithoutPulseTable() {
-        val bytes=encode()
-        val body=bytes.copyOf(bytes.size-36)
-        body[2+"MyTrAIner".length+3]=1
-        val old=body+java.security.MessageDigest.getInstance("SHA-256").digest(body)
-        assertEquals(0,preview(old).pulses)
-        assertEquals(points.size,preview(old).points)
+    @Test fun legacyBackupWithoutPressure() {
+        val out=ByteArrayOutputStream()
+        val point=Point(id,1L,50.0,8.0,42.0,3f,null)
+        runBlocking { writeBackup(out,entries,Appearance.DARK,1) { listOf(point) } }
+        for(version in 1..2) {
+            // Omit checksum, empty pulse table and three absent sensor flags.
+            val body=out.toByteArray().dropLast(32+4+3).toByteArray()+ByteArray(if(version==2) 4 else 0)
+            body[2+"MyTrAIner".length+3]=version.toByte()
+            val old=body+java.security.MessageDigest.getInstance("SHA-256").digest(body)
+            val restored=mutableListOf<Point>()
+            val info=runBlocking { readBackup(old.inputStream(),track={ restored.addAll(it) }) }
+            assertEquals(0,info.pulses)
+            assertEquals(listOf(point),restored)
+        }
     }
 
     @Test fun pulseBackupAcrossBatchBoundaries() {
@@ -67,7 +74,7 @@ class BackupTest {
     @Test fun rejectsLegacyUnknownVersionDamageAndTruncation() {
         val good=encode()
         val damaged=good.clone().also { it[it.lastIndex-40]=42 }
-        val newer=good.clone().also { it[2+"MyTrAIner".length+3]=3 }
+        val newer=good.clone().also { it[2+"MyTrAIner".length+3]=4 }
         for(bytes in listOf("{}".toByteArray(),newer,damaged,good.copyOf(good.size-1),good+0.toByte())) {
             assertThrows(Exception::class.java) { preview(bytes) }
         }

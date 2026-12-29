@@ -78,9 +78,9 @@ class BlocksTest {
         assertEquals(1000.0/320,x.getDouble("minMps"),0.0001)
         assertFalse(x.has("low"))
         val guide=SpeedGuide()
-        repeat(20) { assertNull(guide.accept(x,it*1000L,4.0).second) }
-        assertEquals("Etwas langsamer",guide.accept(x,20000L,4.0).second)
-        assertNull(guide.accept(x,29000L,4.0).first)
+        repeat(20) { assertNull(guide.accept(x,it*1000L,4.0*it).second) }
+        assertEquals("Etwas langsamer",guide.accept(x,20000L,80.0).second)
+        assertNull(guide.accept(x,29000L,116.0).first)
     }
 
     @Test fun repeatedSportStaysSeparateAndPulseSamplesStayPrivate() {
