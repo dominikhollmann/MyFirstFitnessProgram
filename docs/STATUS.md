@@ -14,7 +14,7 @@ Die Android-App ist im Alltag nutzbar. Die lokale Datenbank bleibt auch ohne Net
 
 - Geräteprüfung für GPS, Entsperren, Akku, Sprachsynthese mit Musik, Bluetooth und Erinnerungszeit. Benachrichtigungen sind zeitlich nicht garantiert.
 - Zuverlässige Übernahme bei verspäteter Synchronisation
-- Wechselanalyse, Erweiterung des Dashboards und langfristige Zielverfolgung
+- Erweiterung des Dashboards und langfristige Zielverfolgung
 - Große Sicherungen und mehrjährige GPS- und Pulsaufzeichnungen auf einem Telefon testen
 
 ## Prüfliste am Gerät
