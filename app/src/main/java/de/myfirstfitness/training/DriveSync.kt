@@ -54,6 +54,7 @@ internal fun Data.driveSummary(today:LocalDate,status:String):JSONObject {
         e.definition().put("leistungen",JSONArray(performances(e).take(12)))
     }
     return context.put("basis",plan().revision()).put("status",status)
+        .put("hfMax",plan().optInt("hfMax").takeIf { it in hfRange } ?: JSONObject.NULL)
         .put("packlisten",JSONArray(plan().packingTemplates()))
         .put("uebungen",JSONArray(catalog)).put("version",2)
 }
@@ -107,6 +108,20 @@ private class Docs(private val token:String) {
             return JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
         } finally { conn.disconnect() }
     }
+}
+
+internal suspend fun TrainingApp.saveHeart(maximum:Int,percent:Boolean,revision:String)=db.withTransaction {
+    val data=snapshot()
+    require("active" !in data && TrainingService.live.value==null) { "Bitte zuerst das Training beenden." }
+    require(data.plan().revision()==revision) { "Plan geändert. Bitte erneut prüfen." }
+    require(maximum in hfRange)
+    if(data.plan().optInt("hfMax")!=maximum) {
+        val delta=JSONObject().put("hfMax",maximum).put("upsert",JSONArray()).put("remove",JSONArray())
+        val plan=requireNotNull(data.applyPlanDelta(delta,LocalDate.now()))
+        saveChange(data,PlanChange(plan,emptyList()))
+    }
+    val settings=data["pulseSettings"]?.copyJson() ?: JSONObject().put("delay",data.pulseDelay())
+    journal.save(Entry("pulseSettings",settings.put("percent",percent).toString()))
 }
 
 private suspend fun TrainingApp.snapshot()=journal.all().associate { it.key to JSONObject(it.data) }

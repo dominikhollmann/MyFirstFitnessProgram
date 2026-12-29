@@ -40,7 +40,7 @@ import java.util.Locale
         Block {
             Head("Training vorbereiten")
             if(s.optBoolean("waitPulse")) {
-                Text(if(s.has("pulseBpm")) "Puls · "+s.str("pulseBpm")+" bpm"
+                Text(if(s.has("pulseBpm")) "Puls · "+LocalHeart.current.label(s.optInt("pulseBpm"))
                     else s.str("pulseState").ifEmpty { "Verbinde Pulssensor …" })
                 Note(if(s.has("pulseBpm")) "Pulssensor bereit" else "Sendet dein Sensor Bluetooth-Puls?")
             }

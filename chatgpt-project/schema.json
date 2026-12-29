@@ -5,6 +5,11 @@
     "version": {
       "const": 2
     },
+    "hfMax": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 250
+    },
     "basis": {
       "type": "string",
       "minLength": 1,
@@ -501,17 +506,17 @@
           "type": "object",
           "properties": {
             "typ": {
-              "const": "puls"
+              "const": "hfmax"
             },
             "von": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 250
+              "maximum": 100
             },
             "bis": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 250
+              "maximum": 100
             }
           },
           "required": [

@@ -10,7 +10,7 @@ internal fun JSONObject.definition()=JSONObject().also { out ->
     }
 }
 
-private fun JSONObject.prescription():JSONObject {
+private fun JSONObject.prescription(maximum:Int):JSONObject {
     if(optBoolean("rest") && has("seconds")) return JSONObject().put("pause",optInt("seconds"))
     val out=JSONObject()
     if(has("exercise")) out.put("uebung",str("exercise")) else out.put("aufgabe",str("name"))
@@ -19,12 +19,18 @@ private fun JSONObject.prescription():JSONObject {
     val k=kind() ?: return out
     out.put("umfang",JSONObject().put("typ",unitKeys.entries.first { it.value==k }.key)
         .put("wert",if(k=="manual") true else getInt(k)))
-    if(has("low")) out.put("intensitaet",JSONObject().put("typ","puls").put("von",getInt("low")).put("bis",getInt("high")))
+    if(has("lowPct")) out.put("intensitaet",JSONObject().put("typ","hfmax")
+        .put("von",getInt("lowPct")).put("bis",getInt("highPct")))
+    else if(has("low") && maximum in hfRange && getInt("high")<=maximum) {
+        fun pct(key:String)=(getInt(key)*100+maximum/2)/maximum
+        out.put("intensitaet",JSONObject().put("typ","hfmax").put("von",pct("low").coerceAtLeast(1))
+            .put("bis",pct("high").coerceAtLeast(1)))
+    }
     optJSONObject("intensity")?.let { out.put("intensitaet",it.safeFields("typ von bis wert")) }
     return out
 }
 
-internal fun JSONObject.driveSession():JSONObject {
+internal fun JSONObject.driveSession(maximum:Int=0):JSONObject {
     val out=safeFields("id route link")
     copyPackingTo(out)
     for((from,to) in mapOf("title" to "titel","date" to "datum","time" to "zeit","period" to "tageszeit",
@@ -39,7 +45,7 @@ internal fun JSONObject.driveSession():JSONObject {
     }
     if(has("swimBlock")) {
         val swim=block("Schwimmen")
-        items("swimBlock").forEach { swim.put(it.prescription()) }
+        items("swimBlock").forEach { swim.put(it.prescription(maximum)) }
     }
     var key=""
     var sections=JSONArray()
@@ -48,7 +54,7 @@ internal fun JSONObject.driveSession():JSONObject {
         val sport=step.str("sport").ifBlank { str("sport") }
         val next=step.str("blockIndex")+sport
         if(next!=key) sections=block(sport)
-        sections.put(step.prescription())
+        sections.put(step.prescription(maximum))
         key=next
     }
     if(blocks.length()==0) block(str("sport"))

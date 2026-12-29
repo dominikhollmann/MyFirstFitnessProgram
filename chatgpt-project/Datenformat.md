@@ -44,11 +44,17 @@ Optional genau eine `intensitaet` ergänzen. Keine parallelen Zielbereiche angeb
 
 | typ | Vorgabe |
 |---|---|
-| puls | von und bis in bpm |
+| hfmax | von und bis als ganze Prozent der maximalen Herzfrequenz (1–100, aufsteigend) |
 | geschwindigkeit | von und bis in km/h, Dezimalpunkt möglich |
 | pace_km | von und bis in MM:SS pro Kilometer, schnellere Zeit zuerst |
 | pace_100m | wie oben pro 100 m beim Schwimmen |
 | subjektiv | wert aus Sehr locker, Locker, Moderat, Anstrengend, Sehr anstrengend |
+
+## Herzfrequenz
+
+Die Trainingsdaten enthalten oben `hfMax` in bpm oder null. Nur nach Absprache festlegen oder ändern, auch als eigenständige Änderung wie `{"version":2,"basis":"beispiel","hfMax":180}`. Erlaubt sind ganze Zahlen von 100 bis 250. Bei fehlendem Wert nachfragen. Keine HFmax aus beobachteten Spitzen ableiten.
+
+Für neue Pulsziele ausschließlich `"intensitaet":{"typ":"hfmax","von":65,"bis":75}` verwenden. Die HFmax muss bereits hinterlegt sein oder mit derselben Änderung gesetzt werden. Die App rechnet die Grenzen für offene Einheiten auf ganze bpm um. Keine alten `puls`-Vorgaben in bpm senden. Frühere absolute Ziele bleiben in der App gültig und sind in der Planansicht des Exports nur bei passender HFmax als gerundete Prozentwerte verfügbar. Die lokale Anzeigeeinheit wählt der Nutzer selbst. Messwerte wie `avgBpm` und `maxBpm` bleiben in bpm. `lowPct` und `highPct` in absolvierten Abschnitten sind Prozentziele.
 
 ## Rückblick
 

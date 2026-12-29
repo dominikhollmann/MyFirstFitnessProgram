@@ -139,9 +139,9 @@ private fun JSONObject.hasGuide()=has("link") || str("description").isNotBlank()
         HorizontalDivider(color=palette.line)
         Row(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.SpaceEvenly) {
-            Icon(Icons.Rounded.Favorite,null,Modifier.size(19.dp),tint=palette.error)
-            Fitted(s.str("pulseBpm").ifBlank { "–" },19)
-            Note("bpm")
+            ZoneHeart(s.optInt("pulseBpm"))
+            Fitted(LocalHeart.current.number(s.optInt("pulseBpm")),19)
+            Note(LocalHeart.current.unit)
             VerticalDivider(Modifier.height(20.dp),color=palette.line)
             Icon(Icons.Rounded.Timer,null,Modifier.size(19.dp),tint=palette.muted)
             Note("Gesamt")
@@ -212,7 +212,7 @@ internal fun JSONObject.programLabel():String {
                     }
                     Column(Modifier.weight(1f)) {
                         val detail=listOfNotNull(if(position==0) "Als Nächstes" else null,rounds.getOrNull(i),
-                            step.intensityLabel().takeIf { it.isNotBlank() }).joinToString(" · ")
+                            step.intensityLabel(LocalHeart.current).takeIf { it.isNotBlank() }).joinToString(" · ")
                         if(detail.isNotEmpty()) Note(detail)
                         Text(step.programLabel(),fontWeight=if(position==0) FontWeight.Bold else FontWeight.Normal)
                     }

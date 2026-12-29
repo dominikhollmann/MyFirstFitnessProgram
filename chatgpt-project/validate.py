@@ -72,7 +72,7 @@ def validate(value, schema, state=None):
     packs = value.get("packlisten", {})
     if "packlisten" in value:
         check(any(packs.values()), "Leere Packlistenänderung")
-    check(any(value.get(k) for k in ("neu", "aendern", "entfernen", "ziel"))
+    check(any(value.get(k) for k in ("neu", "aendern", "entfernen", "ziel", "hfMax"))
           or any(catalog.values()) or any(packs.values()), "Keine Änderung")
     for scope in (value, catalog, packs):
         ids = scope.get("entfernen", []) + [x["id"] for x in scope.get("aendern", [])]
@@ -101,7 +101,7 @@ KINDS = {"minuten": "dauer", "sekunden": "dauer", "meter": "strecke",
          "wiederholungen": "wiederholungen", "manuell": "manuell"}
 
 
-def check_session(session, definitions, path, removed=None):
+def check_session(session, definitions, path, removed=None, hf_max=None):
     check(not ("zeit" in session and "tageszeit" in session), path + " hat zwei Zeitangaben")
     if "bis" in session:
         check("zeit" in session and session["zeit"] < session["bis"], path + " braucht eine frühere Startzeit")
@@ -135,7 +135,10 @@ def check_session(session, definitions, path, removed=None):
                 i = step.get("intensitaet", {})
                 if "von" in i:
                     check(i["von"] <= i["bis"] and i["von"] != "00:00", loc + " hat einen ungültigen Bereich")
-                    if i["typ"] != "puls":
+                    if i["typ"] == "hfmax":
+                        if removed is None:
+                            check(type(hf_max) is int and 100 <= hf_max <= 250, loc + " benötigt hfMax")
+                    else:
                         check(sport in ("Laufen", "Radfahren", "Wandern", "Schwimmen"), loc + " hat ein unpassendes Tempoziel")
                     if i["typ"].startswith("pace"):
                         check((sport == "Schwimmen") == (i["typ"] == "pace_100m"), loc + " hat die falsche Pace-Einheit")
@@ -219,7 +222,7 @@ def check_state(change, state):
         path = f"neu[{key}]" if isinstance(key, int) else f"Einheit {key}"
         if key not in locked:
             check(s["datum"] >= today, path + " liegt in der Vergangenheit")
-            check_session(s, library, path)
+            check_session(s, library, path, hf_max=change.get("hfMax", state.get("hfMax")))
             for template in s.get("packlisten", []):
                 check(template in templates, f"{path} verweist auf unbekannte Packliste {template}")
         current = key

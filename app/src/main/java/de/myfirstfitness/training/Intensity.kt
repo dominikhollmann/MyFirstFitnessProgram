@@ -15,9 +15,9 @@ internal fun JSONObject.setIntensity(i:JSONObject,sport:String) {
         require(i.label("wert") in listOf("Sehr locker","Locker","Moderat","Anstrengend","Sehr anstrengend"))
     } else {
         i.only("typ von bis")
-        if(type=="puls") {
-            val low=i.num("von",1..250)
-            put("low",low).put("high",i.num("bis",low..250))
+        if(type=="hfmax") {
+            val low=i.num("von",1..100)
+            put("lowPct",low).put("highPct",i.num("bis",low..100))
             return
         }
         require(sport in listOf("Laufen","Radfahren","Wandern","Schwimmen"))
@@ -39,8 +39,8 @@ internal fun JSONObject.setIntensity(i:JSONObject,sport:String) {
     put("intensity",i)
 }
 
-internal fun JSONObject.intensityLabel():String {
-    if(has("low")) return "Zielpuls "+str("low")+"–"+str("high")
+internal fun JSONObject.intensityLabel(heart:HeartRate=HeartRate()):String {
+    if(has("low")) return "Zielpuls "+heart.target(this)
     val i=optJSONObject("intensity") ?: return ""
     if(i.str("typ")=="subjektiv") return i.str("wert")
     return i.str("von")+"–"+i.str("bis")+i.unitLabel()
@@ -96,6 +96,7 @@ internal class SpeedGuide {
 }
 
 internal fun JSONObject.spokenIntensity():String {
+    if(has("low")) return "Zielpuls "+str("low")+" bis "+str("high")
     val i=optJSONObject("intensity") ?: return intensityLabel().replace("–"," bis ")
     fun time(key:String):String {
         val raw=i.str(key)

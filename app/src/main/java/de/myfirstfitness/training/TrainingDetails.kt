@@ -80,7 +80,8 @@ import kotlin.math.*
             }
         }
         Column(scrub) {
-            Curve(part,index,"Puls","bpm",brand.error,{it.bpm})
+            val heart=LocalHeart.current
+            Curve(part,index,"Puls",heart.unit,brand.error,{it.bpm?.let(heart::value)})
             Curve(part,index,if(running)"Pace" else "Geschwindigkeit",if(running)"min/km" else "km/h",brand.swim,
                 {it.tempo},pace=running,decimal=!running)
             Curve(part,index,"Höhenprofil","m",brand.accent,{it.height},grade=row.grade)
@@ -130,7 +131,7 @@ import kotlin.math.*
             HorizontalDivider(color=brand.line)
             val m=r.optDouble("meters").roundToInt()
             split(if(m==1000)"km "+(i+1) else "$m m",clock(r.optDouble("seconds").roundToLong()),
-                if(r.has("avgBpm")) r.str("avgBpm")+" bpm" else "–")
+                if(r.has("avgBpm")) LocalHeart.current.label(r.optInt("avgBpm")) else "–")
         }
     }
 }
@@ -138,7 +139,7 @@ import kotlin.math.*
 @Composable private fun Curve(part:DetailPart,index:Int,label:String,unit:String,color:Color,
     read:(ReadingWindow)->Double?,pace:Boolean=false,decimal:Boolean=false,grade:Double?=null) {
     val rows=part.windows
-    val values=remember(part,label) { rows.map(read) }
+    val values=remember(part,label,LocalHeart.current) { rows.map(read) }
     val limits=remember(values) {
         val known=values.filterNotNull()
         if(known.isEmpty()) null else {
