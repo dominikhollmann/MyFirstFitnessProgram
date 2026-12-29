@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -39,9 +40,8 @@ private fun Context.openProject(link:String) {
     }
 }
 
-@Composable internal fun ProjectButton() {
+@Composable internal fun ProjectButton(setup:()->Unit) {
     val context=LocalContext.current
-    var setup by remember { mutableStateOf(false) }
     FloatingActionButton(
         modifier=Modifier.size(56.dp),
         shape=CircleShape,
@@ -49,44 +49,39 @@ private fun Context.openProject(link:String) {
         contentColor=MaterialTheme.colorScheme.onPrimary,
         onClick={
             val link=context.projectPrefs.getString("url",null)?.let(::projectLink)
-            if(link==null) setup=true else context.openProject(link)
+            if(link==null) setup() else context.openProject(link)
         }
     ) {
         Icon(Icons.Rounded.AutoAwesome,"Trainingsplanung mit ChatGPT")
     }
-    if(setup) ProjectDialog(openAfterSave=true) { setup=false }
 }
 
-@Composable internal fun ProjectDialog(openAfterSave:Boolean,dismiss:()->Unit) {
+@Composable internal fun ProjectSettings(openAfterSave:Boolean,dismiss:()->Unit) {
     val context=LocalContext.current
     val prefs=context.projectPrefs
     val saved=remember { prefs.getString("url",null).orEmpty() }
     var input by remember { mutableStateOf(saved) }
     val link=projectLink(input)
     val invalid=input.isNotBlank() && link==null
-    AlertDialog(onDismissRequest=dismiss,title={ Text("ChatGPT-Projekt") },
-        text={
-            androidx.compose.foundation.layout.Column {
-                Text("Öffne dein Projekt im Browser und kopiere die Adresse der Projektübersicht. Du musst das Projekt nicht teilen.")
-                OutlinedTextField(input,{input=it},label={Text("Projektlink")},singleLine=true,
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),
-                    isError=invalid,supportingText={
-                        Text(if(invalid) "Erwartet wird https://chatgpt.com/g/g-p-…/project" else "Nur auf diesem Gerät gespeichert.")
-                    })
-                if(saved.isNotEmpty()) TextButton(onClick={
-                    prefs.edit { remove("url") }
-                    dismiss()
-                }) { Text("Link entfernen") }
+    PageTitle("ChatGPT-Projekt")
+    Block {
+        Head("Projektlink")
+        Note("Öffne dein Projekt im Browser und kopiere die Adresse der Projektübersicht. Du musst das Projekt nicht teilen.")
+        OutlinedTextField(input,{input=it},modifier=Modifier.fillMaxWidth(),label={Text("Projekt-URL")},
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),maxLines=4,
+            isError=invalid,supportingText={
+                Text(if(invalid) "Erwartet wird https://chatgpt.com/g/g-p-…/project" else "Nur auf diesem Gerät gespeichert.")
+            })
+        Button(enabled=link!=null,modifier=Modifier.fillMaxWidth(),shape=ControlShape,onClick={
+            if(link!=null) {
+                prefs.edit { putString("url",link) }
+                dismiss()
+                if(openAfterSave) context.openProject(link)
             }
-        },
-        confirmButton={
-            TextButton(enabled=link!=null,onClick={
-                if(link!=null) {
-                    prefs.edit { putString("url",link) }
-                    dismiss()
-                    if(openAfterSave) context.openProject(link)
-                }
-            }) { Text(if(openAfterSave) "Speichern und öffnen" else "Speichern") }
-        },
-        dismissButton={ TextButton(onClick=dismiss) { Text("Abbrechen") } })
+        }) { Text(if(openAfterSave) "Speichern und öffnen" else "Speichern") }
+        if(saved.isNotEmpty()) TextButton(onClick={
+            prefs.edit { remove("url") }
+            dismiss()
+        }) { Text("Link entfernen",color=MaterialTheme.colorScheme.error) }
+    }
 }

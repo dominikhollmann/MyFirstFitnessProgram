@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -123,7 +124,7 @@ private val type=Typography(
     }
 }
 
-@Composable internal fun Settings(mode:Appearance,select:(Appearance)->Unit,open:(String)->Unit) {
+@Composable internal fun Settings(mode:Appearance,open:(String)->Unit) {
     PageTitle("Einstellungen")
     Block {
         SettingsRow(Icons.Rounded.Notifications,"Morgenbericht","Montag bis Freitag und Wochenende") { open("Erinnerungen") }
@@ -132,24 +133,42 @@ private val type=Typography(
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Map,"Karte","MapTiler Outdoor · API-Schlüssel") { open("Karte") }
         HorizontalDivider(color=LocalBrand.current.line)
-        var editingProject by remember { mutableStateOf(false) }
-        SettingsRow(Icons.Rounded.AutoAwesome,"ChatGPT-Projekt","Projektlink für die Trainingsplanung") { editingProject=true }
-        if(editingProject) ProjectDialog(openAfterSave=false) { editingProject=false }
+        SettingsRow(Icons.Rounded.AutoAwesome,"ChatGPT-Projekt","Projektlink für die Trainingsplanung") { open("ChatGPT-Projekt") }
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.Watch,"Garmin Connect","Automatischer Import und übersprungene Aktivitäten") { open("Garmin") }
         HorizontalDivider(color=LocalBrand.current.line)
         SettingsRow(Icons.Rounded.CloudSync,"Google Drive","Verbindung, Abgleich und letzte Planänderung") { open("Google Drive") }
         HorizontalDivider(color=LocalBrand.current.line)
-        SettingsRow(Icons.Rounded.Storage,"Datensicherung","Sichern, wiederherstellen und App-Version") { open("Backup") }
+        SettingsRow(Icons.Rounded.Storage,"Datensicherung","Sichern und wiederherstellen") { open("Backup") }
+        HorizontalDivider(color=LocalBrand.current.line)
+        SettingsRow(Icons.Rounded.Palette,"Darstellung",mode.title) { open("Darstellung") }
     }
+    Box(Modifier.fillMaxWidth().padding(vertical=8.dp),contentAlignment=Alignment.Center) {
+        InstalledVersion()
+    }
+}
+
+@Composable internal fun AppearanceSettings(mode:Appearance,select:(Appearance)->Unit) {
+    PageTitle("Darstellung")
     Block {
-        Head("Darstellung")
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Appearance.entries.forEach { option ->
-                FilterChip(selected=mode==option,onClick={select(option)},label={Text(option.title)})
+        Head("Farbschema")
+        Appearance.entries.forEach { option ->
+            Surface(onClick={select(option)},shape=ControlShape,modifier=Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    RadioButton(selected=mode==option,onClick=null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(option.title)
+                }
             }
         }
+        Note("Mit „System“ übernimmt die App das helle oder dunkle Design deines Handys.")
     }
+}
+
+@Composable internal fun InstalledVersion() {
+    val app=LocalContext.current.applicationContext
+    val version=remember(app) { app.packageManager.getPackageInfo(app.packageName,0).versionName }
+    Note("Installierte App-Version · ${version ?: "unbekannt"}")
 }
 
 @Composable private fun SettingsRow(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,

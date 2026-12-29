@@ -99,8 +99,7 @@ import java.time.format.DateTimeFormatter
                     }) { Text("Endgültig löschen",color=MaterialTheme.colorScheme.error) }
                 })
         }
-        val version=remember(app) { app.packageManager.getPackageInfo(app.packageName,0).versionName }
-        Note("Installierte App-Version · ${version ?: "unbekannt"}")
+        InstalledVersion()
     } else {
         val (uri,info)=selection
         val date=Instant.ofEpochMilli(info.created).atZone(ZoneId.systemDefault())
