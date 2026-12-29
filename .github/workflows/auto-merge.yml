@@ -83,4 +83,5 @@ jobs:
           finally:
               # A push with GITHUB_TOKEN does not fire the usual Android push workflow.
               if merged:
-                  gh("workflow", "run", "android.yml", "--ref", "main")
+                  for workflow in ("android.yml", "security.yml"):
+                      gh("workflow", "run", workflow, "--ref", "main", "-f", "auto_merge=true")
