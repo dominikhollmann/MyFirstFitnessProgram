@@ -192,16 +192,16 @@ private fun StatsResult.interval():String {
 @Composable private fun PlanStats(data:StatsResult,scope:PlanScope)=Block {
     val brand=LocalBrand.current
     val counts=data.outcomes
-    val colors=listOf(brand.success,brand.warning,brand.error,brand.muted,brand.accent)
-    val icons=listOf(Icons.Rounded.CheckCircle,Icons.Rounded.Contrast,Icons.Rounded.Cancel,Icons.AutoMirrored.Rounded.Help,Icons.Rounded.Add)
-    val labels=listOf("Vollständig","Teilweise absolviert","Ausgefallen","Ungeklärt","Ohne Plan")
+    val colors=listOf(brand.success,brand.error,brand.muted,brand.accent)
+    val icons=listOf(Icons.Rounded.CheckCircle,Icons.Rounded.Cancel,Icons.AutoMirrored.Rounded.Help,Icons.Rounded.Add)
+    val labels=listOf("Erledigt","Ausgefallen","Ungeklärt","Ohne Plan")
     Head("Trainingsplan")
-    Text(counts.first().toString()+" von "+counts.sum()+" vollständig",style=MaterialTheme.typography.titleMedium)
+    Text(counts.first().toString()+" von "+counts.sum()+" erledigt",style=MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().height(10.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
         counts.forEachIndexed { i,n -> if(n>0) Spacer(Modifier.weight(n.toFloat()).fillMaxHeight().background(colors[i],ControlShape)) }
     }
     (counts+data.free).forEachIndexed { i,n ->
-        if(n>0 && (i<4 || scope==PlanScope.ALL)) Row(verticalAlignment=Alignment.CenterVertically) {
+        if(n>0 && (i<counts.size || scope==PlanScope.ALL)) Row(verticalAlignment=Alignment.CenterVertically) {
             Icon(icons[i],null,Modifier.size(20.dp),tint=colors[i])
             Text(labels[i],Modifier.padding(start=8.dp).weight(1f))
             Text(n.toString(),fontWeight=FontWeight.Bold)

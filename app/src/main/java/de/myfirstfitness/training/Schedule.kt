@@ -120,43 +120,18 @@ fun JSONObject.fits(log:JSONObject):Boolean {
     }
 }
 
-private fun shortTime(actual:Long,target:Long) =
-    actual*100 < target*95 && target-actual>30
-
-fun JSONObject.partial(log: JSONObject): Boolean {
-    val steps=steps()
-    if(swim() && log.manualSwim()) return false
-    val recorded=log.steps()
-    if (recorded.isNotEmpty() && log.optJSONObject("source")?.str("id")==str("id") && !log.optBoolean("manual")) {
-        for ((i,step) in recorded.withIndex()) {
-            if (!step.has("actual")) return true
-            if (step.has("reps") && step.optInt("actualReps")<step.optInt("reps")) return true
-            if (step.has("meters") && step.optDouble("actualMeters",0.0)<step.optLong("meters")*0.95) return true
-            if (step.has("seconds") && (shortTime(step.optLong("actual"),step.getLong("seconds")) ||
-                    (step.optLong("actual")==0L && (i<recorded.lastIndex || recorded.size==1 || log.optBoolean("complete"))))) return true
-        }
-    }
-    return when {
-        steps.all { it.has("seconds") } -> log.optLong("elapsed")==0L || shortTime(log.optLong("elapsed"),seconds())
-        steps.distanceTarget()>0 -> log.optDouble("meters",0.0)<steps.distanceTarget()*0.95
-        else -> false
-    }
-}
-
 fun Data.status(log:JSONObject):String {
     if(log.optBoolean("pending")) return "Messwerte ausstehend"
     if(log.optBoolean("ambiguous")) return "Zuordnung offen"
     if(!log.isTraining()) return "Ohne Plan"
-    val target=plan().items("sessions").find { it.str("id")==log.str("planId") }
-        ?: log.optJSONObject("assignedPlan") ?: log.optJSONObject("source")
-    return if(target!=null && target.steps().isNotEmpty() && target.partial(log)) "Teilweise absolviert" else "Erledigt"
+    return "Erledigt"
 }
 
 fun distanceLabel(meters:Long):String =
     if(meters<1000) "$meters m" else java.math.BigDecimal.valueOf(meters,3)
         .stripTrailingZeros().toPlainString().replace('.',',')+" km"
 
-internal enum class DayMark { COMPLETE, PARTIAL, SKIPPED }
+internal enum class DayMark { COMPLETE, SKIPPED }
 
 internal fun Data.unrecordedMark(session:JSONObject):DayMark? =
     if(containsKey("skip:"+session.str("id"))) DayMark.SKIPPED else null
@@ -167,7 +142,6 @@ internal fun Data.dayResult(log:JSONObject):DayResult {
     val state=status(log)
     return when(state) {
         "Erledigt","Ohne Plan" -> DayResult(log.recordedTime(),DayMark.COMPLETE)
-        "Teilweise absolviert" -> DayResult(log.recordedTime()+" · "+state,DayMark.PARTIAL)
         "Messwerte ausstehend" -> DayResult(state,null)
         else -> DayResult(log.recordedTime()+" · "+state,null)
     }

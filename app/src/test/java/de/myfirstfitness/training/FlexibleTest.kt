@@ -66,16 +66,16 @@ class FlexibleTest {
         assertFalse(log.isTraining())
     }
 
-    @Test fun completionAndStatus() {
-        assertFalse(bike.partial(free(2565)))
-        assertTrue(bike.partial(free(2564)))
-        val short=bike.copyJson().put("steps",JSONArray().put(JSONObject().put("seconds",120)))
-        assertFalse(short.partial(free(90)))
-        assertTrue(short.partial(free(89)))
+    @Test fun shorterActivityKeepsMeasuredTimeWithoutPartialRating() {
         val log=free(2000)
         db.assign(log)
         val history=db+("log:x" to log)
-        assertEquals("Teilweise absolviert",history.status(log))
+        assertEquals("Erledigt",history.status(log))
+        val export=history.trainingContext(day)
+        assertEquals("erfasst",export.items("sessions").first().str("status"))
+        val activity=export.items("activities").single()
+        assertEquals("Erledigt",activity.str("status"))
+        assertEquals(2000,activity.getInt("elapsed"))
     }
 
     @Test fun pausedAdvanceAndCorrectedReps() {
@@ -85,9 +85,11 @@ class FlexibleTest {
         assertEquals(0L,log.phaseTime())
         log.put("elapsed",45).finishPhase()
         log.put("elapsed",75).finishPhase()
-        assertFalse(strength.partial(log))
+        assertEquals("Erledigt",db.status(log))
         log.steps().first().put("actualReps",8)
-        assertTrue(strength.partial(log))
+        assertEquals("Erledigt",db.status(log))
+        val activity=(db+("log:x" to log)).trainingContext(day).items("activities").single()
+        assertEquals(8,activity.steps().first().getInt("actualReps"))
     }
 
     @Test fun duplicateMessage() {

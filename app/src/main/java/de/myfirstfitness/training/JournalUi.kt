@@ -176,7 +176,6 @@ import java.time.format.DateTimeFormatter
             FilterChip(selected=selected,onClick={planId=p.str("id");decided=true},label={
                 Text((if(selected)"✓ " else "")+label)
             })
-            if(selected) Note(if(p.partial(corrected ?: s)) "Teilweise absolviert" else "Erledigt")
         }
         val daily=planId.isEmpty() && (!ask || decided)
         FilterChip(selected=daily,onClick={planId="";decided=true},label={Text(if(daily)"✓ Ohne Plan" else "Ohne Plan")})

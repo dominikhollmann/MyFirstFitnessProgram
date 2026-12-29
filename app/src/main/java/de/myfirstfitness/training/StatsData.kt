@@ -68,18 +68,18 @@ internal fun Data.statistics(today:LocalDate,period:StatsPeriod,sport:String?,sc
         a=b.plusDays(1)
     }
     val linked=logs.filter { it.isTraining() }.associateBy { it.str("planId") }
-    val counts=MutableList(4){0}
+    val counts=MutableList(3){0}
     if(scope!=PlanScope.FREE) {
         val targets=plan.associateBy { it.str("id") }
         for((id,log) in linked) {
             if(log.str("date").statDate()?.let { it in from..today }!=true) continue
             if(sport!=null && sport !in log.bars() && sport !in targets[id]?.bars().orEmpty()) continue
-            counts[when(dayResult(log).mark) { DayMark.COMPLETE->0; DayMark.PARTIAL->1; else->3 }]++
+            counts[if(dayResult(log).mark==DayMark.COMPLETE) 0 else 2]++
         }
         for((id,target) in targets) {
             val date=target.str("date").statDate() ?: continue
             if(id in linked || date !in from..today || (sport!=null && sport !in target.bars())) continue
-            if(unrecordedMark(target)!=null) counts[2]++ else if(date<today) counts[3]++
+            if(unrecordedMark(target)!=null) counts[1]++ else if(date<today) counts[2]++
         }
     }
     return StatsResult(bins,bucket(from,today),previous,counts,actual.count { !it.log.isTraining() && !it.log.optBoolean("ambiguous") },weekly)
