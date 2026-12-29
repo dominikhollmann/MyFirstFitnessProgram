@@ -157,7 +157,7 @@ private fun StatsResult.interval():String {
     val flat=efforts.takeIf { sport!="Wandern" && data.total.rate(sport,it)!=null }
     fun display(v:Double)=if(pace)clock(v.roundToLong()) else decimalStat(v)
     Head(when(sport) { "Laufen"->"Laufpace";"Schwimmen"->"Schwimmtempo";"Wandern"->"Wandertempo";else->"Geschwindigkeit" })
-    Note(if(flat!=null)"Flache Abschnitte bei "+LocalHeart.current.range(140,150)+" · ±1 % Steigung" else "Durchschnitt pro "+data.interval())
+    Note(if(flat!=null)"Flache Abschnitte bei "+LocalHeart.current.statsRange(140,150)+" · ±1 % Steigung" else "Durchschnitt pro "+data.interval())
     val color=LocalBrand.current.sport(sport)
     data.total.rate(sport,flat)?.let { rate ->
         Text(display(rate)+" "+unit,color=color,style=MaterialTheme.typography.headlineMedium)

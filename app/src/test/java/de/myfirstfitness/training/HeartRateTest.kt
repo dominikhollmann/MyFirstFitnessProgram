@@ -6,6 +6,12 @@ import org.junit.Test
 import java.time.LocalDate
 
 class HeartRateTest {
+    @Test fun statsIdentifyThePercentReference() {
+        assertEquals("80–86 % HFmax",HeartRate(175,true).statsRange(140,150))
+        assertEquals("140–150 bpm",HeartRate(175,false).statsRange(140,150))
+        assertEquals("140–150 bpm",HeartRate(0,true).statsRange(140,150))
+    }
+
     private val today=LocalDate.parse("2027-01-01")
     private val raw="""{"version":2,"basis":"initial","hfMax":183,
         "neu":[{"datum":"2027-01-02","titel":"Locker","bloecke":[{"sport":"Laufen",
