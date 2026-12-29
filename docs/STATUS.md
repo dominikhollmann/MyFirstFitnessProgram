@@ -14,8 +14,8 @@ Erste technische Version. Die öffentliche Dokumentation verwendet nur allgemein
 ## Noch offen
 
 - Geräteprüfung für GPS, Entsperren, Akku, Sprachsynthese mit Musik, Bluetooth und Erinnerungszeit. Benachrichtigungen sind zeitlich nicht garantiert.
-- Health Connect und zuverlässige Übernahme bei verspäteter Synchronisation
-- Vollständige Routenzeitberechnung, Wechselanalyse, Schwimmausdruck, Übungsanimationen, Erweiterung des Dashboards und langfristige Zielverfolgung
+- Zuverlässige Übernahme bei verspäteter Synchronisation
+- Vollständige Routenzeitberechnung, Wechselanalyse, Erweiterung des Dashboards und langfristige Zielverfolgung
 - Einmalige Migration alter Daten
 - Belastungstests für lange Historien und große Sicherungen, Bedienung mit vergrößerter Schrift und Screenreader
 

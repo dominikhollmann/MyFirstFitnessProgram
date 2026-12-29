@@ -261,10 +261,8 @@ class TrainingService : Service(), LocationListener {
                 s.put(key,sec/interval)
             }
         }
-        s.midpointSpeech()?.let {
-            if(say(it)) s.put("turned",true)
-        }
-        publish(s)
+        val midpoint=s.midpointSpeech(::say)
+        publish(s,force=midpoint!=null)
     }
 
     private fun publish(s: JSONObject, force: Boolean=false) {
