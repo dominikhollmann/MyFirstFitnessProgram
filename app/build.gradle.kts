@@ -29,6 +29,7 @@ android {
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
+    implementation("com.garmin:fit:21.223.0")
     implementation("com.google.android.gms:play-services-auth:22.0.0")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))

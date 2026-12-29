@@ -44,6 +44,11 @@ private fun validateRecord(key:String, raw:String) {
         key.startsWith("skip:") -> require(key=="skip:"+obj.getString("id"))
         key.startsWith("exercise:") -> require(key=="exercise:"+obj.getString("exercise") && obj.str("name").isNotBlank() && obj.kind()!=null)
         key=="driveReceipt" -> require(obj.getString("hash").length==64)
+        key.startsWith("garmin:") -> {
+            require(key.substringAfter(':').toLong()>0)
+            LocalDate.parse(obj.getString("date"))
+            obj.getString("reason")
+        }
         else -> error("Unbekannter Datensatz")
     }
 }
@@ -194,6 +199,7 @@ internal suspend fun TrainingApp.backup(output:OutputStream,mode:Appearance) {
 internal suspend fun TrainingApp.restore(input:InputStream,preview:BackupInfo) {
     ensureIdle()
     if(driveEnabled()) stopDrive()
+    if(garminPrefs().contains("secret")) garminAuto(false)
     db.withTransaction {
         ensureIdle()
         journal.clearEntries()

@@ -178,7 +178,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
     }
     val active=live
     val backPage=when(page) {
-        "Google Drive",
+        "Google Drive","Garmin",
         "Erinnerungen","Pulse","Backup","Karte" -> "Einstellungen"
         "Einstellungen" -> settingsOrigin
         "Training","Einheit","Nachtragen" -> detailOrigin
@@ -235,6 +235,12 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             }
                             db.plan().goalLabel(today)?.let { Text(it,Modifier.weight(1f,false),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold) }
                         }
+                        if(rememberGarminSettings(app)["invalid"]==true) Block {
+                            Head("Garmin-Import pausiert")
+                            Note("Der API-Schlüssel ist abgelaufen oder ungültig.")
+                            GarminKeyLink()
+                            TextButton(onClick={settingsOrigin="Heute";page="Garmin"}) { Text("Neuen Schlüssel eintragen ›") }
+                        }
                         val streak=db.returnKey(today)
                         if(streak!=null && !db.containsKey(streak)) Block {
                             Head("Wiedereinstieg planen?")
@@ -275,6 +281,11 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         }
                         if(list.isNotEmpty() || db.logs().any { it.str("date")==today.toString() }) Head("Tagesplan")
                         DayList(db,today,::details) { selected=it;page="Training" }
+                        db.logs().firstOrNull { it.has("garminId") && !it.optBoolean("reviewed") }?.let { log ->
+                            TextButton(onClick={ selected="log:"+log.str("id");page="Training" }) {
+                                Text("Garmin · "+log.title()+" vom "+log.str("date")+" bewerten ›")
+                            }
+                        }
                         Block {
                             HomeAction(Icons.Rounded.WbTwilight,"Morgenbericht und Packliste") { page="Morgenbericht" }
                             HomeAction(Icons.Rounded.Add,"Einheit nachtragen") { day=today.toString();selected="";page="Nachtragen" }
@@ -312,6 +323,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         }
                     }
                     "Google Drive" -> DriveSection(app,db)
+                    "Garmin" -> GarminScreen(app,db)
                     "Einstellungen" -> Settings(mode,selectMode) { page=it }
                     "Erinnerungen" -> ReminderOptions(app,db)
                     "Pulse" -> PulseScreen(app,db)
