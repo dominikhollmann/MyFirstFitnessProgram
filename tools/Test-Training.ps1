@@ -1,5 +1,6 @@
 ﻿[CmdletBinding()]
-param([string]$Scenario='Check')
+param([string]$Scenario='Check',[switch]$UiTest)
+$package=if ($UiTest) { 'de.myfirstfitness.training.uitest' } else { 'de.myfirstfitness.training' }
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $env:ANDROID_USER_HOME=Join-Path $root 'work/android'
@@ -18,7 +19,7 @@ function Get-TrainingScreen {
         $result=Invoke-TrainingDevice shell uiautomator dump /sdcard/training-test.xml
         if ($result -match 'dumped') {
             $xml=[xml]((Invoke-TrainingDevice exec-out cat /sdcard/training-test.xml) -join '')
-            $nodes=$xml.SelectNodes('//node[@package="de.myfirstfitness.training"]')
+            $nodes=$xml.SelectNodes("//node[@package='$package']")
             if ($nodes.Count -gt 0) {return $nodes}
         }
     }
@@ -41,7 +42,47 @@ function Assert-TrainingControl([string]$Label) {
     $null=Find-TrainingControl $Label
     Write-Output "OK $Label"
 }
+function Restart-TrainingTest {
+    if (!$UiTest) { throw 'Smoke requires -UiTest.' }
+    Invoke-TrainingDevice shell am start -W -S -n "$package/de.myfirstfitness.training.MainActivity" | Out-Null
+    Assert-TrainingControl 'Heute'
+}
+function Open-TrainingSettings {
+    Select-TrainingControl 'Einstellungen'
+    Assert-TrainingControl 'Puls und Sensor'
+    Invoke-TrainingDevice shell input swipe 500 1700 500 540 350
+    Assert-TrainingControl 'Installierte App-Version · 0.2.0-dev'
+}
 switch ($Scenario) {
+    'Smoke' {
+        Restart-TrainingTest
+        Select-TrainingControl 'Kalender'
+        Assert-TrainingControl 'Datum auswählen'
+        Select-TrainingControl 'Statistik'
+        Select-TrainingControl '1 Jahr'
+        Assert-TrainingControl 'Noch keine passenden Aktivitäten.'
+        Select-TrainingControl 'Heute'
+        Select-TrainingControl 'Freies Training'
+        foreach ($sport in 'Laufen','Radfahren','Krafttraining','Bouldern') { Assert-TrainingControl $sport }
+        Restart-TrainingTest
+        Open-TrainingSettings
+        Select-TrainingControl 'Darstellung'
+        Assert-TrainingControl 'Farbschema'
+        Select-TrainingControl 'Dunkel'
+        Assert-TrainingControl 'Dunkel'
+        Restart-TrainingTest
+        Open-TrainingSettings
+        Assert-TrainingControl 'Dunkel'
+        Select-TrainingControl 'Darstellung'
+        Select-TrainingControl 'System'
+        Restart-TrainingTest
+        Select-TrainingControl 'Einstellungen'
+        Select-TrainingControl 'ChatGPT-Projekt'
+        Select-TrainingControl 'Projekt-URL'
+        Invoke-TrainingDevice shell input text invalid
+        Assert-TrainingControl 'Erwartet wird https://chatgpt.com/g/g-p-…/project'
+        Restart-TrainingTest
+    }
     'Helpers' { }
     'Check' {
         Assert-TrainingControl 'Heute'
@@ -88,5 +129,5 @@ switch ($Scenario) {
         Select-TrainingControl 'Verwerfen'
         Assert-TrainingControl 'Rumpftraining'
     }
-    default {throw 'Expected Check, Discard or Previous'}
+    default {throw 'Expected Check, Smoke, Discard or Previous'}
 }

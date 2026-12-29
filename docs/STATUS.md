@@ -1,22 +1,21 @@
 # Stand der Entwicklung
 
-Erste technische Version. Die öffentliche Dokumentation verwendet nur allgemeine Angaben. Ein erfolgreicher JVM-Test belegt keine Hardwarekompatibilität.
+Die Android-App ist im Alltag nutzbar. Die lokale Datenbank bleibt auch ohne Netz verfügbar. Für die Bedienung siehe [README](../README.md), für Tests und Messwerte [Entwicklung](DEVELOPMENT.md).
 
 ## Enthalten
 
-- Kotlin, Compose, Room, Gradle-Wrapper, GitHub Actions mit JVM-Tests, Lint und Debug-APK
-- Heute, Kalender, einfache Siebentagesstatistik, Filter und Zuordnung im Verlauf
-- Freier und geplanter Start, Zeit- und Distanzabschnitte, Wiederholungen, Pausen, Übungswechsel, ausgewählte Übungshinweise und manuelle Nachträge
-- Lokale GPS-Punktaufzeichnung, Audiofokus und Ansagen, Wendehinweis für geplante Hin- und Rückwege
-- Tagescheck, Packhinweise und Benachrichtigungen, Coach mit Planvorschau sowie lokale Datensicherung und Wiederherstellung über den Android-Dateidialog
-- Steuerung am Handy mit Sprachansagen, optionaler Bluetooth-Puls, Schwimmen zum Nachlesen und manuellen Abhaken
+- Heute mit Tagescheck und Packliste, Kalender als Agenda, Trainingsdetails mit Diagrammen, optionaler Karte und Statistik nach Zeitraum und Sportart
+- Freies und geplantes Training, Kombiblöcke mit bestätigtem Wechsel, Übungsbibliothek, Satzkorrektur, Nachträge und Schwimmen ohne Liveaufzeichnung
+- GPS, Bluetooth-Puls, HFmax-Anzeige, Sprachansagen, Abschnittswechsel und Halbzeit für Lauf- und Radblöcke
+- Optionaler ChatGPT-Planabgleich über Google Drive, Garmin-Import mit Zusammenführung und lokale Datensicherung
+- Automatisierte JVM-Tests einschließlich mehrjähriger Historien, lokale Emulator-Tests, GitHub Actions mit Lint, CodeQL und signierten Releases
 
 ## Noch offen
 
 - Geräteprüfung für GPS, Entsperren, Akku, Sprachsynthese mit Musik, Bluetooth und Erinnerungszeit. Benachrichtigungen sind zeitlich nicht garantiert.
 - Zuverlässige Übernahme bei verspäteter Synchronisation
 - Vollständige Routenzeitberechnung, Wechselanalyse, Erweiterung des Dashboards und langfristige Zielverfolgung
-- Belastungstests für lange Historien und große Sicherungen, Bedienung mit vergrößerter Schrift und Screenreader
+- Große Sicherungen und mehrjährige GPS- und Pulsaufzeichnungen auf einem Telefon testen
 
 ## Prüfliste am Gerät
 
