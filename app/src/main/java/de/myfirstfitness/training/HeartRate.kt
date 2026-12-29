@@ -16,6 +16,7 @@ internal data class HeartRate(val maximum:Int=0,val preferPercent:Boolean=false)
     fun number(bpm:Int)=if(bpm>0) value(bpm.toDouble()).roundToInt().toString() else "–"
     fun label(bpm:Int)=number(bpm)+" "+unit
     fun range(low:Int,high:Int)=number(low)+"–"+number(high)+" "+unit
+    fun statsRange(low:Int,high:Int)=range(low,high)+if(percent) " HFmax" else ""
     fun target(step:JSONObject)=if(percent && step.has("lowPct"))
         step.str("lowPct")+"–"+step.str("highPct")+" %" else range(step.optInt("low"),step.optInt("high"))
 
