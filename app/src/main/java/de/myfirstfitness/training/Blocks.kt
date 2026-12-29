@@ -111,13 +111,30 @@ internal fun JSONObject.compileBlocks(session:JSONObject,catalog:Map<String,JSON
         }
     }
     session.put("steps",steps)
+    session.trimmedStrengthSteps()?.let { session.put("steps",it) }
+}
+
+// Expand all rounds first. Keep breaks between sets and before sport changes.
+private fun JSONObject.trimmedStrengthSteps():JSONArray? {
+    val steps=optJSONArray("steps") ?: return null
+    var end=steps.length()
+    while(end>0) {
+        val x=steps.getJSONObject(end-1)
+        if(x.str("sport").ifBlank { str("sport") }!="Krafttraining" ||
+            !x.isRest() || !x.has("seconds") || x.has("exercise")) break
+        end--
+    }
+    if(end==steps.length() || end==0 || steps.getJSONObject(end-1).optBoolean("transition")) return null
+    return JSONArray().apply { repeat(end) { put(steps.getJSONObject(it)) } }
 }
 
 // Expand definitions only for presentation and execution. Logs freeze the instructions at start.
 internal fun Data.resolveSession(session:JSONObject):JSONObject {
-    if((session.steps()+session.items("swimBlock")).none { it.has("exercise") && !it.has("name") }) return session
+    val trimmed=session.trimmedStrengthSteps()
+    if(trimmed==null && (session.steps()+session.items("swimBlock")).none { it.has("exercise") && !it.has("name") }) return session
     val definitions=library().associateBy { it.str("exercise") }
     val resolved=session.copyJson()
+    if(trimmed!=null) resolved.put("steps",JSONArray(trimmed.toString()))
     for(x in resolved.steps()+resolved.items("swimBlock")) {
         if(!x.has("exercise") || x.has("name")) continue
         val id=x.str("exercise")

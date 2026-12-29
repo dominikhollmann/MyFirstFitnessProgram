@@ -2,10 +2,13 @@ package de.myfirstfitness.training
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -92,8 +95,9 @@ private fun JSONObject.hasGuide()=has("link") || str("description").isNotBlank()
     val index=s.optInt("index")
     val last=steps.getOrNull(index-1)?.takeIf { it.has("actualReps") }
     val next=steps.getOrNull(index+1)
-    var guide by remember { mutableStateOf<JSONObject?>(null) }
-    var correcting by remember { mutableStateOf(false) }
+    var program by rememberSaveable(s.str("id")) { mutableStateOf(false) }
+    var guide by remember(index) { mutableStateOf<JSONObject?>(null) }
+    var correcting by remember(index) { mutableStateOf(false) }
     if(x.has("reps")) {
         Column(Modifier.heightIn(min=size),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -146,25 +150,81 @@ private fun JSONObject.hasGuide()=has("link") || str("description").isNotBlank()
         }
         HorizontalDivider(color=palette.line)
     }
-    if(next!=null) Row(Modifier.fillMaxWidth().heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically) {
-        Icon(Icons.Rounded.KeyboardDoubleArrowRight,null,tint=color)
-        Column(Modifier.weight(1f).padding(start=10.dp)) {
-            Note("Danach")
-            val label=if(next.isRest()) "Satzpause" else next.str("name")
-            val goal=when {
-                next.has("seconds") -> " · "+duration(next.getLong("seconds"))
-                next.has("reps") -> " · "+next.str("reps")+" Wdh."
-                else -> ""
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min=48.dp).clickable(enabled=!locked,role=Role.Button,
+            onClickLabel="Gesamtes Programm anzeigen") { program=true },verticalAlignment=Alignment.CenterVertically) {
+            Icon(Icons.Rounded.KeyboardArrowUp,"Programm aufklappen",tint=color)
+            Column(Modifier.weight(1f).padding(start=10.dp)) {
+                Note(if(next==null) "Letzter Abschnitt" else "Danach")
+                Fitted(next?.programLabel() ?: "Gesamtes Programm",20)
             }
-            Fitted(label+goal,20)
         }
-        if(next.hasGuide()) IconButton(onClick={guide=next},enabled=!locked) {
+        if(next!=null && next.hasGuide()) IconButton(onClick={guide=next},enabled=!locked) {
             Icon(Icons.Rounded.Info,"Anleitung nächste Übung",tint=palette.muted)
         }
     }
+    if(program && !locked) StrengthProgram(s,steps,index) { program=false }
     guide?.let { exercise ->
-        AlertDialog(onDismissRequest={guide=null},title={Text(exercise.str("name"))},
-            text={Column(Modifier.verticalScroll(rememberScrollState())) { Guide(exercise) }},
-            confirmButton={TextButton(onClick={guide=null}) { Text("Schließen") }})
+        ExerciseDetails(exercise) { guide=null }
+    }
+}
+
+@Composable private fun ExerciseDetails(exercise:JSONObject,close:()->Unit) {
+    AlertDialog(onDismissRequest=close,title={Text(exercise.str("name"))},
+        text={Column(Modifier.verticalScroll(rememberScrollState())) { Guide(exercise) }},
+        confirmButton={TextButton(onClick=close) { Text("Schließen") }})
+}
+
+internal fun JSONObject.programLabel():String {
+    val label=if(isRest()) "Satzpause" else str("name")
+    val goal=when {
+        has("seconds") -> duration(getLong("seconds"))
+        has("reps") -> optInt("actualReps",getInt("reps")).toString()+" Wdh."
+        has("meters") -> stepLabel(this)
+        else -> return label
+    }
+    return "$label · $goal"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun StrengthProgram(s:JSONObject,steps:List<JSONObject>,index:Int,close:()->Unit) {
+    val palette=LocalBrand.current
+    val rounds=remember(s.str("id")) { s.roundLabels() }
+    val swim=s.optJSONObject("source")?.items("swimBlock").orEmpty()
+    val state=rememberLazyListState((swim.size+index-1).coerceAtLeast(0))
+    var guide by remember { mutableStateOf<JSONObject?>(null) }
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
+        containerColor=palette.background) {
+        Row(Modifier.fillMaxWidth().clickable(onClick=close).padding(horizontal=12.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            Icon(Icons.Rounded.KeyboardArrowDown,"Programm schließen",Modifier.size(48.dp).padding(10.dp))
+            Text("Trainingsprogramm",style=MaterialTheme.typography.titleLarge)
+        }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max=520.dp).padding(horizontal=12.dp),state=state) {
+            items(swim.size+steps.size) { position ->
+                val i=position-swim.size
+                val step=if(i<0) swim[position] else steps[i]
+                val active=i==index
+                val color=palette.sport(step.str("sport").ifBlank { "Krafttraining" })
+                Row(Modifier.fillMaxWidth().background(if(active) palette.tint(color) else Color.Transparent,ControlShape)
+                    .heightIn(min=56.dp).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.width(44.dp),contentAlignment=Alignment.Center) {
+                        if(active) Icon(Icons.Rounded.PlayArrow,null,tint=color)
+                        else if(i<0) Icon(Icons.Rounded.Pool,"Schwimmen",tint=color)
+                        else Text((i+1).toString(),color=palette.muted)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        val detail=listOfNotNull(if(active) "Jetzt" else null,rounds.getOrNull(i),
+                            step.intensityLabel().takeIf { it.isNotBlank() }).joinToString(" · ")
+                        if(detail.isNotEmpty()) Note(detail)
+                        Text(step.programLabel(),fontWeight=if(active) FontWeight.Bold else FontWeight.Normal)
+                    }
+                    if(step.hasGuide()) IconButton(onClick={guide=step}) {
+                        Icon(Icons.Rounded.Info,"Anleitung für "+step.str("name"),tint=palette.muted)
+                    }
+                }
+            }
+        }
+        guide?.let { ExerciseDetails(it) { guide=null } }
     }
 }
