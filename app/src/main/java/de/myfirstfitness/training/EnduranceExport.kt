@@ -154,6 +154,19 @@ internal fun Span.analysis(raw:List<Travel>,samples:List<Pulse>,ends:List<Long>)
         }
 }
 
+// Keep the regular GPS/pulse columns unchanged. Cadence can also be available without either sensor.
+internal fun JSONObject.withRunning(span:Span,analysis:JSONObject?):JSONObject? {
+    if(span.sport!="Laufen" || !has("runWindows")) return analysis
+    val rows=items("runWindows").filter { it.optLong("startS")*1000 in span.from until span.to }
+    if(rows.isEmpty()) return analysis
+    val report=analysis ?: JSONObject().put("sport",span.sport).put("blockIndex",span.block).put("series",JSONArray())
+    report.put("runningSeries",JSONArray(rows.map { row ->
+        JSONObject().put("startS",row.getLong("startS")-span.from/1000)
+            .put("cadenceSpm",row.opt("cadenceSpm")).put("stepLengthCm",row.opt("stepLengthCm"))
+    }))
+    return report
+}
+
 internal fun JSONObject.endurance(points:List<Point>,samples:List<Pulse>,output:JSONObject):List<JSONObject> {
     val spans=spans()
     val edges=travel(points,spans.maxOfOrNull { it.to } ?: return emptyList())
@@ -180,7 +193,7 @@ internal fun JSONObject.endurance(points:List<Point>,samples:List<Pulse>,output:
         }
     }
     return spans.mapNotNull { span ->
-        span.analysis(edges,samples,ends.filter { it>span.from && it<=span.to })
+        withRunning(span,span.analysis(edges,samples,ends.filter { it>span.from && it<=span.to }))
     }
 }
 
@@ -201,7 +214,7 @@ internal suspend fun Data.withEndurance(today:LocalDate,message:String,
         activity.put("endurance",JSONArray(parts))
         if(activity.toString().length-before>remaining) {
             doc.put("enduranceTruncated",true)
-            parts.forEach { it.remove("series") }
+            parts.forEach { it.remove("series");it.remove("runningSeries") }
             if(activity.toString().length-before>remaining) {
                 activity.remove("endurance")
                 activity.items("steps").forEach { it.remove("speedSeconds") }

@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
+import androidx.room.withTransaction
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.time.*
 import java.time.format.DateTimeFormatter
 
@@ -86,15 +89,32 @@ import java.time.format.DateTimeFormatter
             Note("Gespeicherte Trainings bleiben erhalten.")
         }
     }
-    val skipped=db.filterKeys { it.startsWith("garmin:") }.values.filter { it.str("reason").isNotBlank() }
-        .sortedByDescending { it.str("date") }
+    val skipped=db.filterKeys { it.startsWith("garmin:") }.entries.filter { it.value.str("reason").isNotBlank() }
+        .sortedByDescending { it.value.str("date") }
     if(skipped.isNotEmpty()) Block {
         Head("Nicht übernommen ("+skipped.size+")")
-        skipped.forEach { row ->
+        skipped.forEach { (id,row) ->
             HorizontalDivider()
             Text(row.str("name").ifBlank { row.str("type") })
             Note(row.str("date")+" · "+row.str("type"))
             Text(row.str("reason"),color=LocalBrand.current.warning)
+            if(row.str("reason")==REVIEW_GARMIN) {
+                val start=Instant.ofEpochMilli(row.getLong("started")).atZone(ZoneId.systemDefault())
+                Note(start.format(DateTimeFormatter.ofPattern("HH:mm"))+" Uhr · "+row.recordedTime())
+                fun decide(separate:Boolean) {
+                    app.scope.launch {
+                        app.db.withTransaction {
+                            val current=app.journal.get(id)?.let { JSONObject(it) } ?: return@withTransaction
+                            if(current.str("reason")!=REVIEW_GARMIN) return@withTransaction
+                            current.put("reason",if(separate) "Import vorgemerkt" else "").put("separate",separate)
+                            app.journal.save(Entry(id,current.toString()))
+                        }
+                        if(separate) app.queueGarmin(true)
+                    }
+                }
+                TextButton(onClick={decide(false)}) { Text("Schon erfasst · ignorieren") }
+                if(connected && !invalid) TextButton(onClick={decide(true)}) { Text("Als eigene Einheit importieren") }
+            }
         }
     }
 }
