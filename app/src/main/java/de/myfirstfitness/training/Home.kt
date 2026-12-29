@@ -77,7 +77,6 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
 }
 
 @Composable internal fun SportRow(sport:String, title:String, sub:String, value:String="", mark:DayMark?=null, bars:List<String> = listOf(sport), action:()->Unit) {
-    val tint=LocalBrand.current.sport(bars.first())
     Surface(onClick=action,modifier=Modifier.fillMaxWidth(),shape=CardShape) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact=maxWidth<288.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
@@ -87,7 +86,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     bars.forEach { Box(Modifier.size(5.dp,40.dp).background(LocalBrand.current.sport(it),RoundedCornerShape(3.dp))) }
                 }
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    Text(title,style=MaterialTheme.typography.titleMedium,color=tint)
+                    Text(title,style=MaterialTheme.typography.titleMedium,color=LocalBrand.current.text)
                     if(sub.isNotBlank()) Note(sub)
                     if(compact && value.isNotEmpty()) Text(value,style=MaterialTheme.typography.labelLarge)
                 }
