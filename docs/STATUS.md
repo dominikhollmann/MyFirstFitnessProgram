@@ -16,7 +16,6 @@ Erste technische Version. Die öffentliche Dokumentation verwendet nur allgemein
 - Geräteprüfung für GPS, Entsperren, Akku, Sprachsynthese mit Musik, Bluetooth und Erinnerungszeit. Benachrichtigungen sind zeitlich nicht garantiert.
 - Zuverlässige Übernahme bei verspäteter Synchronisation
 - Vollständige Routenzeitberechnung, Wechselanalyse, Erweiterung des Dashboards und langfristige Zielverfolgung
-- Einmalige Migration alter Daten
 - Belastungstests für lange Historien und große Sicherungen, Bedienung mit vergrößerter Schrift und Screenreader
 
 ## Prüfliste am Gerät
