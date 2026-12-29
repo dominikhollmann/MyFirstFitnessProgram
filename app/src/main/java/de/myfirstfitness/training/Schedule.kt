@@ -170,21 +170,3 @@ internal fun Data.dayResult(log:JSONObject):DayResult {
         else -> DayResult(log.recordedTime()+" · "+state,null)
     }
 }
-
-internal data class HistoryRow(val entry:JSONObject,val result:DayResult)
-
-// Skipped sessions belong to the history list only, never to the activity totals.
-internal fun Data.historyRows(logs:List<JSONObject>,includeSkipped:Boolean):List<HistoryRow> {
-    val rows=logs.map { log ->
-        val result=dayResult(log)
-        val label=if(result.mark==DayMark.COMPLETE) result.label+" · "+status(log) else result.label
-        HistoryRow(log,result.copy(label=label))
-    }.toMutableList()
-    if(includeSkipped) {
-        val linked=logs.mapTo(mutableSetOf()) { it.str("planId") }
-        plan().items("sessions").filter { it.str("id") !in linked && unrecordedMark(it)!=null }.forEach {
-            rows.add(HistoryRow(it,DayResult("Ausgefallen",DayMark.SKIPPED)))
-        }
-    }
-    return rows.sortedByDescending { it.entry.str("date") }
-}

@@ -7,7 +7,13 @@ Native Android-App für Triathlon und Krafttraining. Ein Wettkampf ist optional.
 1. [Training.apk herunterladen](https://github.com/dominikhollmann/MyFirstFitnessProgram/releases/latest/download/Training.apk) und unter Android installieren. Ältere Debug-Versionen haben eine andere Signatur. Ihre Deinstallation löscht die lokalen Daten.
 2. Bei Bedarf den [Trainingsplan](docs/PLAN.md) im ChatGPT-Projekt besprechen und per Google Drive übernehmen. Unter **Heute** findest du deinen Tagesplan.
 3. Über **Freies Training** eine Sportart wählen. Im Kalender eine geplante Einheit antippen, um die Abschnitte anzusehen.
-4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Verlauf ergänzt werden.
+4. Zum Schluss **Training beenden → Speichern** wählen. Anstrengung und Beschwerden können auch später im Kalender in den Trainingsdetails ergänzt werden.
+
+## Statistik
+
+Wähle Zeitraum, Sportart und bei Bedarf **Mit Plan** oder **Ohne Plan**. Tippe auf einen Balken, um die Summe und die Sportanteile für diesen Zeitraum zu sehen. Erneutes Antippen hebt die Auswahl auf. Die Legende öffnet die jeweilige Sportart. Die übrigen Karten beziehen sich auf den gesamten gewählten Zeitraum.
+
+Bei Laufen und Radfahren zeigt der Tempovergleich bevorzugt flache Abschnitte mit maximal 1 % Steigung oder Gefälle und 140–150 bpm. Dies ist ein einheitlicher Vergleichsbereich und keine Trainingsvorgabe. Fehlen solche Messwerte, zeigt die App das Durchschnittstempo aus Einheiten mit Strecke und Zeit. Beim Krafttraining zählt der beste aufgezeichnete Satz der ausgewählten Übung. Einzelne Aufzeichnungen kannst du im Kalender öffnen, bearbeiten und löschen.
 
 ## ChatGPT-Projekt öffnen
 
@@ -49,11 +55,11 @@ Pro Abschnitt gilt höchstens ein Zielbereich. Nur die gewählte Größe steuert
 2. Unter **Einstellungen → Pulssensor** die Suche starten, die Android-Berechtigung erteilen und den Sensor auswählen. Sobald ein gültiger Wert in bpm erscheint, ist die Auswahl lokal gespeichert. Beim Wechsel auf ein anderes Handy oder nach einer Änderung der Bluetooth-Adresse erneut auswählen.
 3. Bei neuen Einheiten wartet die App auf den eingerichteten Pulssensor und bei Outdoor-Training mit freigegebenem GPS auf eine aktuelle Position. Erst dann beginnen Trainingszeit, Abschnitt und Aufzeichnung. **Sofort starten** überspringt das Warten und lässt die Suche weiterlaufen. **Abbrechen** beendet die Vorbereitung ohne Eintrag. Nach Signalverlust läuft die Einheit weiter und die App versucht erneut, den Sensor zu erreichen. Nach zehn Sekunden ohne Messwert meldet die App den Ausfall und später den erneuten Empfang per Sprache. Bei manueller Pause werden keine Pulswerte gespeichert.
 
-Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 15 Sekunden durchgehend außerhalb des Bereichs folgt ein Sprachhinweis. Die Verzögerung lässt sich unter **Pulssensor** anpassen oder abschalten. Der Verlauf zeigt Durchschnitt, Maximum, Messdauer und bei Zielvorgaben die Zeit darunter, darin und darüber. Längere Messlücken werden nicht aufgefüllt. Das Trainingsdaten-Dokument enthält die Zusammenfassung, keine einzelnen Pulswerte oder Bluetooth-Adressen.
+Für Abschnitte mit Zielpuls zeigt die App den Bereich an. Nach standardmäßig 15 Sekunden durchgehend außerhalb des Bereichs folgt ein Sprachhinweis. Die Verzögerung lässt sich unter **Pulssensor** anpassen oder abschalten. Die Detailansicht zeigt Durchschnitt, Maximum, Messdauer und bei Zielvorgaben die Zeit darunter, darin und darüber. Längere Messlücken werden nicht aufgefüllt. Das Trainingsdaten-Dokument enthält die Zusammenfassung, keine einzelnen Pulswerte oder Bluetooth-Adressen.
 
 ## Schwimmen
 
-Vor dem Training unter **Heute → Training ansehen** den Ablauf mit Bahnen und Pausen lesen. Beim Vereinstraining reicht der Termin. Am Becken bleibt das Handy in der Tasche. Nachher **Als erledigt markieren** wählen und mit oder ohne Zeit, Meter, Belastung, Knieangabe und Notiz speichern. Für ungeplantes Schwimmen **Einheit nachtragen** verwenden. Im Verlauf lassen sich Angaben nachholen.
+Vor dem Training unter **Heute → Training ansehen** den Ablauf mit Bahnen und Pausen lesen. Beim Vereinstraining reicht der Termin. Am Becken bleibt das Handy in der Tasche. Nachher **Als erledigt markieren** wählen und mit oder ohne Zeit, Meter, Belastung, Knieangabe und Notiz speichern. Für ungeplantes Schwimmen **Einheit nachtragen** verwenden. Im Kalender lassen sich Angaben nachholen.
 
 ## Einstellungen
 
