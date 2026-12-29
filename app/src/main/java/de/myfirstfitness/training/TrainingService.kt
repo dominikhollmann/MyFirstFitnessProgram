@@ -107,10 +107,12 @@ class TrainingService : Service(), LocationListener {
         }
     }
     private fun release() { audio.abandonAudioFocusRequest(focus) }
-    private fun say(text: String) {
-        if (!ready || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+    private fun say(text: String):Boolean {
+        if (!ready || audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         val id = (++speechId).toString()
-        if (voice?.speak(text,TextToSpeech.QUEUE_ADD,null,id) != TextToSpeech.SUCCESS) release()
+        val queued=voice?.speak(text,TextToSpeech.QUEUE_ADD,null,id)==TextToSpeech.SUCCESS
+        if(!queued) release()
+        return queued
     }
 
     override fun onCreate() {
@@ -134,19 +136,7 @@ class TrainingService : Service(), LocationListener {
     }
 
     private fun announce(s: JSONObject) {
-        val x = s.currentStep()
-        if(x==null) { say(s.title()); return }
-        if(x.optBoolean("transition")) {
-            say(x.str("name")+". Bestätige am Handy, sobald du bereit bist.")
-            return
-        }
-        val target=x.spokenIntensity().let { if(it.isEmpty()) "" else ". $it" }
-        say((x.str("cue").takeIf { it.isNotBlank() && !x.has("resumeReps") } ?: (x.str("name") + ". " + when {
-            x.has("seconds") -> (x.getLong("seconds")-s.phaseTime()).coerceAtLeast(0).toString()+" Sekunden"
-            x.has("meters") -> (x.getLong("meters")-s.optDouble("meters",0.0)+s.optDouble("startMeters",0.0)).toLong().coerceAtLeast(0).toString()+" Meter"
-            x.has("resumeReps") -> x.str("resumeReps")+" Wiederholungen"
-            else -> stepLabel(x)
-        })) + target)
+        say(s.sectionSpeech())
     }
 
     private var rounds:List<String?> = emptyList()
@@ -235,16 +225,16 @@ class TrainingService : Service(), LocationListener {
             s.put("gps",false)
             previous=null
         }
+        val previousElapsed=s.optLong("elapsed")
         s.put("elapsed",sec)
         val x = s.currentStep()
         val meters = s.optDouble("meters",0.0)-s.optDouble("startMeters",0.0)
         if(x!=null && (s.phaseTime()>=x.optLong("seconds",Long.MAX_VALUE) || meters>=x.optDouble("meters",Double.MAX_VALUE))) {
             advance(s)
             if(closing || s.optBoolean("paused")) return
-        } else signalCountdown(s)
-        s.currentStep()?.let { step ->
-            val duration=step.optLong("seconds")
-            warning(step.str("name"),duration,duration-s.phaseTime())?.let { say(it) }
+        } else {
+            signalCountdown(s)
+            s.countdownSpeech(previousElapsed)?.let(::say)
         }
         val source = s.getJSONObject("source")
         for(key in listOf("drink","food")) {
@@ -254,10 +244,8 @@ class TrainingService : Service(), LocationListener {
                 s.put(key,sec/interval)
             }
         }
-        if(s.currentStep()?.optBoolean("transition")!=true && !s.optBoolean("turned") && source.str("route")=="Hin und zurück" &&
-            turnDue(s.optDouble("meters",0.0),sec,s.steps(),s.optInt("index"),s.phaseTime(),meters)) {
-            s.put("turned",true)
-            say("Jetzt umdrehen")
+        s.midpointSpeech()?.let {
+            if(say(it)) s.put("turned",true)
         }
         publish(s)
     }

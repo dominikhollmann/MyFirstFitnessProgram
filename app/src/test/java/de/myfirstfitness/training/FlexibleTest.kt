@@ -96,15 +96,11 @@ class FlexibleTest {
         assertTrue(error.message.orEmpty().contains("bereits aktiv"))
     }
 
-    @Test fun gpsAndCountdown() {
+    @Test fun gpsMovement() {
         assertEquals(FixAction.RESET,movement(12f,2.0,8f,9f,0.1f))
         assertEquals(FixAction.HOLD,movement(4f,3.0,12f,8f,null))
         assertEquals(FixAction.COUNT,movement(6f,4.0,4f,5f,1.5f))
         assertEquals(FixAction.HOLD,movement(100f,1.0,4f,4f,3f))
         assertEquals(FixAction.RESET,movement(60f,50.0,4f,4f,3f))
-        assertNull(warning("Plank",10,10))
-        assertNull(warning("Plank",30,9))
-        assertEquals("Noch zehn Sekunden.",warning("Plank",30,10))
-        assertTrue(warning("Pause",45,10)!!.contains("bereit"))
     }
 }
