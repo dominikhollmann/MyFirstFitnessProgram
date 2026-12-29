@@ -22,6 +22,7 @@ internal fun JSONObject.spans():List<Span> {
 
 private class Window(val start:Long,val end:Long) {
     var distance=0.0
+    var filtered=0.0
     var climbed=0.0
     var descended=0.0
     var heightCoverage=0.0
@@ -33,6 +34,7 @@ private class Window(val start:Long,val end:Long) {
         val fraction=overlap.toDouble()/(edge.to-edge.from)
         measured+=overlap
         distance+=edge.meters*fraction
+        filtered+=edge.smoothMeters*fraction
         edge.rise?.let {
             heightCoverage+=edge.meters*fraction
             climbed+=max(it,0.0)*fraction
@@ -45,7 +47,7 @@ private class Window(val start:Long,val end:Long) {
         val height=heightCoverage>=20 && heightCoverage>=distance*0.8
         return JSONArray().put((start-origin)/1000).put(seconds).put(values.averagePulse() ?: JSONObject.NULL)
             .put(distance.tenth().takeIf { measured>0 } ?: JSONObject.NULL)
-            .put((distance/seconds*3.6).tenth().takeIf { measured>=(end-start)*0.8 } ?: JSONObject.NULL)
+            .put((round(filtered*3600/measured*1000)/1000).takeIf { measured>=(end-start)*0.8 } ?: JSONObject.NULL)
             .put(climbed.tenth().takeIf { height } ?: JSONObject.NULL)
             .put(descended.tenth().takeIf { height } ?: JSONObject.NULL)
             .put(if(height) ((climbed-descended)*100/heightCoverage).tenth() else JSONObject.NULL)
@@ -125,21 +127,27 @@ internal fun Span.analysis(raw:List<Travel>,samples:List<Pulse>,ends:List<Long>)
     val track=raw.filter { it.from>=from && it.from<to && it.to<=to+1000 }
     if(track.isEmpty() && values.size<3) return null
     // Reconcile spherical replay with Android's ellipsoidal distance, never stretch a partial track.
-    val ratio=meters/track.sumOf { it.meters }
+    val ratio=(meters/track.sumOf { it.meters }).takeIf { it in 0.99..1.01 } ?: 1.0
     val edges=track.map { edge ->
-        edge.copy(to=min(edge.to,to),meters=edge.meters*(ratio.takeIf { it in 0.99..1.01 } ?: 1.0))
+        edge.copy(to=min(edge.to,to),meters=edge.meters*ratio,smoothMeters=edge.smoothMeters*ratio)
     }
+    val cuts=edges.mapTo(java.util.TreeSet<Long>()) { it.phaseStart }.apply { add(from); add(to) }
     val windows=mutableMapOf<Long,Window>()
-    fun window(at:Long)=windows.getOrPut(at) { Window(at,min(at+30000,to)) }
-    fun key(ms:Long)=from+(ms-from)/30000*30000
+    fun key(ms:Long)=maxOf(from+(ms-from)/30000*30000,cuts.floor(ms) ?: from)
+    fun window(at:Long)=windows.getOrPut(at) {
+        Window(at,min(from+((at-from)/30000+1)*30000,cuts.higher(at) ?: to))
+    }
     for(edge in edges) {
-        val start=key(edge.from)
-        window(start).add(edge)
-        if(edge.to>start+30000) window(start+30000).add(edge)
+        var at=key(edge.from)
+        while(at<edge.to) {
+            val w=window(at)
+            w.add(edge)
+            at=w.end
+        }
     }
     val pulseGroups=values.groupBy { key(it.elapsedMs) }
     pulseGroups.filterValues { it.size>=3 }.keys.forEach { window(it) }
-    val heights=edges.mapNotNull { it.rise }
+    val heights=edges.filter { it.rise!=null }
     val complete=edges.isNotEmpty() && edges.zipWithNext().none { (a,b) -> b.from-a.to>10000 } &&
         edges.first().from-from<=10000 && to-edges.last().to<=10000
     return JSONObject().put("sport",sport).put("blockIndex",block)
@@ -147,9 +155,15 @@ internal fun Span.analysis(raw:List<Travel>,samples:List<Pulse>,ends:List<Long>)
         .put("splits",if(complete) splits(edges,values) else null).put("recovery",recovery(values,ends))
         .apply {
             if(heights.isNotEmpty()) {
-                put("ascentM",heights.sumOf { max(0.0,it) }.tenth())
-                put("descentM",heights.sumOf { max(0.0,-it) }.tenth())
-                put("elevationCoveredM",edges.filter { it.rise!=null }.sumOf { it.meters }.tenth())
+                val (up,down)=elevationTotals(edges)
+                put("ascentM",up.tenth())
+                put("descentM",down.tenth())
+                put("heightSource",when {
+                    heights.all { it.barometric } -> "barometer"
+                    heights.none { it.barometric } -> "gps"
+                    else -> "mixed"
+                })
+                put("elevationCoveredM",heights.sumOf { it.meters }.tenth())
             }
         }
 }
@@ -182,7 +196,7 @@ internal fun JSONObject.endurance(points:List<Point>,samples:List<Pulse>,output:
             for(edge in edges) {
                 val overlap=min(cursor,edge.to)-max(start,edge.from)
                 if(overlap<=0) continue
-                val speed=edge.meters*1000/(edge.to-edge.from)
+                val speed=edge.smoothMeters*1000/(edge.to-edge.from)
                 times[when {
                     speed<step.optDouble("minMps") -> 0
                     speed>step.optDouble("maxMps") -> 2

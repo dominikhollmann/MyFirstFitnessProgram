@@ -8,6 +8,10 @@ import android.content.*
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.*
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.*
 import android.os.*
 import android.speech.tts.*
@@ -39,6 +43,16 @@ class TrainingService : Service(), LocationListener {
     private var ready = false
     private var speechId = 0
     private var current: JSONObject? = null
+    private val sensors by lazy { getSystemService(SensorManager::class.java) }
+    private var pressure:Float?=null
+    private var pressureTime=0L
+    private val barometer=object:SensorEventListener {
+        override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int) {}
+        override fun onSensorChanged(event:SensorEvent) {
+            pressureTime=event.timestamp
+            pressure=event.values.firstOrNull()?.takeIf { it in 300f..1100f }
+        }
+    }
     private var speeds=SpeedGuide()
     private var speedTime=0L
     private fun resetSpeed(s:JSONObject) {
@@ -187,6 +201,9 @@ class TrainingService : Service(), LocationListener {
         if(gps) {
             val requested=runCatching { location.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000,0f,this) }
             if(requested.isFailure) s.put("gpsEnabled",false)
+            else sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let {
+                sensors.registerListener(barometer,it,250000)
+            }
         }
         if(address!=null) {
             if(usePulse) {
@@ -414,24 +431,14 @@ class TrainingService : Service(), LocationListener {
             previous=null
             return
         }
-        val point=Point(s.str("id"),p.time,p.latitude,p.longitude,p.altitude.takeIf {p.hasAltitude()},p.accuracy,p.speed.takeIf {p.hasSpeed()})
+        val point=Point(s.str("id"),p.time,p.latitude,p.longitude,p.altitude.takeIf {p.hasAltitude()},p.accuracy,p.speed.takeIf {p.hasSpeed()},
+            pressure?.takeIf { kotlin.math.abs(pressureTime-p.elapsedRealtimeNanos)<=2_000_000_000L },
+            p.verticalAccuracyMeters.takeIf { p.hasVerticalAccuracy() && it.isFinite() && it>=0 },
+            p.speedAccuracyMetersPerSecond.takeIf { p.hasSpeedAccuracy() && it.isFinite() && it>=0 })
         val before=lastPoint
         lastPoint=training().scope.launch { before?.join(); training().journal.track(point) }
         if(!valid) return
         val old=previous
-        if(step?.has("minMps")==true || s.enduranceSport(step)!=null) {
-            val ms=p.elapsedRealtimeNanos/1000000
-            val speed=point.speed?.toDouble() ?: old?.let {
-                val dt=(p.elapsedRealtimeNanos-it.elapsedRealtimeNanos)/1e9
-                if(dt in 1.0..5.0) p.distanceTo(it)/dt else null
-            }
-            if(speed!=null && speed in 0.0..100.0) {
-                val (average,message)=speeds.accept(step,ms,speed)
-                speedTime=ms
-                s.put("liveSpeed",average)
-                message?.let(::say)
-            }
-        }
         if(old==null) {
             // Local clock alignment only. Never connect points across pauses or signal loss.
             s.appendClock(point.stamp,p.elapsedRealtimeNanos/1_000_000-anchor)
@@ -444,9 +451,16 @@ class TrainingService : Service(), LocationListener {
                     s.put("meters",s.optDouble("meters",0.0)+dist)
                     previous=p
                 }
-                FixAction.RESET -> previous=p
+                FixAction.RESET -> { previous=p; resetSpeed(s) }
                 FixAction.HOLD -> Unit
             }
+        }
+        if(previous===p && (step?.has("minMps")==true || s.enduranceSport(step)!=null)) {
+            val ms=p.elapsedRealtimeNanos/1000000
+            val (average,message)=speeds.accept(step,ms,s.optDouble("meters",0.0))
+            speedTime=ms
+            s.put("liveSpeed",average)
+            message?.let(::say)
         }
         fixNanos=p.elapsedRealtimeNanos
         s.put("gps",true)
@@ -456,6 +470,7 @@ class TrainingService : Service(), LocationListener {
         sensor?.close()
         worker.cancel()
         location.removeUpdates(this)
+        sensors.unregisterListener(barometer)
         tone?.release()
         voice?.shutdown()
         release()

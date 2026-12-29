@@ -15,7 +15,7 @@ class EnduranceTest {
 
     @Test fun freeRunAndRideShowTimeAndCurrentSpeed() {
         val run=EnduranceMetrics(log())
-        assertEquals("5:33",run.primary.value)
+        assertEquals("5:35",run.primary.value)
         assertEquals("01:33",run.remaining.value)
         assertNull(run.target)
         val ride=EnduranceMetrics(log("Radfahren"))
@@ -30,7 +30,7 @@ class EnduranceTest {
             .put("segmentStart",51).put("pulseBpm",143)
         val m=EnduranceMetrics(s)
         assertEquals("143",m.primary.value)
-        assertEquals("5:33",m.other.value)
+        assertEquals("5:35",m.other.value)
         assertEquals(0,m.target!!.direction)
         assertEquals("02:18",m.remaining.value)
         assertEquals("Trabpause · 2 min",m.next)
@@ -43,7 +43,7 @@ class EnduranceTest {
         val s=log("Laufen",pace()).put("liveSpeed",1000.0/318).put("startMeters",3600).put("meters",3720.5)
             .put("pulseBpm",158)
         val m=EnduranceMetrics(s)
-        assertEquals("5:18",m.primary.value)
+        assertEquals("5:20",m.primary.value)
         assertEquals("158",m.other.value)
         assertEquals(1,m.target!!.direction)
         assertTrue(m.target.position!!>.7f)
@@ -86,7 +86,7 @@ class EnduranceTest {
         for(step in listOf(null,JSONObject().put("low",120).put("high",150))) {
             val guide=SpeedGuide()
             for(i in 0..30) {
-                val (speed,message)=guide.accept(step,i*1000L,3.0)
+                val (speed,message)=guide.accept(step,i*1000L,3.0*i)
                 assertNull(message)
                 if(i>=5) assertEquals(3.0,speed!!,0.001)
             }

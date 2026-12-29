@@ -10,58 +10,14 @@ internal fun JSONObject.appendClock(stamp:Long,ms:Long) {
 }
 
 // The rest of the analysis only sees active time, horizontal distance and relative elevation.
-internal data class Travel(val from:Long,val to:Long,val meters:Double,var rise:Double?=null)
+internal data class Travel(val from:Long,val to:Long,val meters:Double,var rise:Double?=null,
+    val segment:Int=0,var barometric:Boolean=false,var smoothMeters:Double=meters,val phaseStart:Long=0)
 
 private fun Point.distance(other:Point):Float {
     val lat=Math.toRadians(latitude)
     val next=Math.toRadians(other.latitude)
     val a=sin((next-lat)/2).pow(2)+cos(lat)*cos(next)*sin(Math.toRadians(other.longitude-longitude)/2).pow(2)
     return (12742000*asin(sqrt(a.coerceIn(0.0,1.0)))).toFloat()
-}
-
-private class Elevation {
-    private val edges=mutableListOf<Travel>()
-    private val heights=mutableListOf<Double>()
-    fun add(edge:Travel,a:Double?,b:Double?) {
-        if(a==null || b==null || !a.isFinite() || !b.isFinite()) {
-            finish()
-            return
-        }
-        if(edges.isEmpty()) heights.add(a)
-        edges.add(edge)
-        heights.add(b)
-    }
-    fun finish() {
-        // Median rejects isolated spikes. Accumulate small changes before accepting a new level.
-        if(edges.size>=4) {
-            fun level(i:Int):Double {
-                val window=heights.subList(max(0,i-2),min(heights.size,i+3)).sorted()
-                return window[window.size/2]
-            }
-            var base=0
-            var height=level(0)
-            var distance=0.0
-            var trend=0.0
-            for(i in 1..edges.size) {
-                distance+=edges[i-1].meters
-                if(distance<25 && i!=edges.size) continue
-                val next=level(i)
-                val delta=next-height
-                if(abs(delta)<3 && i!=edges.size && distance<300) continue
-                val continuation=trend*delta>0 && abs(delta)<=distance*0.4
-                if((distance>=15 || continuation) && abs(delta)<=distance*0.4) {
-                    val slope=if(abs(delta)>=3 || continuation) delta/distance else 0.0
-                    for(j in base until i) edges[j].rise=edges[j].meters*slope
-                    trend=slope
-                } else trend=0.0
-                base=i
-                height=next
-                distance=0.0
-            }
-        }
-        edges.clear()
-        heights.clear()
-    }
 }
 
 internal fun JSONObject.travel(points:List<Point>,durationMs:Long,
@@ -72,10 +28,12 @@ internal fun JSONObject.travel(points:List<Point>,durationMs:Long,
     var offset:Long?=start.takeIf { anchors.isEmpty() && start>0 && abs(optLong("ended")-start-durationMs)<=2000 }
     val result=mutableListOf<Travel>()
     val elevation=Elevation()
+    var segment=0
     var previous:Point?=null
     for(point in points) {
         anchors[point.stamp]?.let {
             elevation.finish()
+            segment++
             previous=null
             offset=point.stamp-it
         }
@@ -95,15 +53,16 @@ internal fun JSONObject.travel(points:List<Point>,durationMs:Long,
                 val from=old.stamp-origin
                 val to=point.stamp-origin
                 if(from>=0 && to<=durationMs+1000 && from>=(result.lastOrNull()?.to ?: 0L)) {
-                    val edge=Travel(from,to,distance.toDouble())
+                    val edge=Travel(from,to,distance.toDouble(),segment=segment)
                     result.add(edge)
                     onEdge?.invoke(edge,old,point)
-                    elevation.add(edge,old.altitude,point.altitude)
+                    elevation.add(edge,old,point)
                 } else elevation.finish()
             }
         }
         previous=point
     }
     elevation.finish()
-    return result
+    val cuts=steps().runningFold(0L) { total,step -> total+step.optLong("actual")*1000 }
+    return smoothTravel(result,(cuts+spans().map { it.from }).filter { it<durationMs }.toSortedSet())
 }
