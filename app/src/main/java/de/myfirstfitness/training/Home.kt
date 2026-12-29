@@ -319,7 +319,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                     "Karte" -> MapSettings()
                     "Training" -> db[selected]?.let { key(selected) { Feedback(it,app,db,justFinished,::afterLog) } }
                     "Nachtragen" -> Manual(db,app,day,selected,::afterLog)
-                    "Morgenbericht" -> Morning(db,app,today) { id ->
+                    "Morgenbericht" -> Morning(db,app,today,onSaved={ page="Heute" }) { id ->
                         selected=id
                         day=db.plan().items("sessions").first { it.str("id")==id }.str("date")
                         page="Nachtragen"

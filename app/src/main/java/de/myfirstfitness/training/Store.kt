@@ -78,14 +78,12 @@ class TrainingApp : Application() {
         scope.launch { journal.save(record) }
     }
 
-    fun saveMorning(today:LocalDate,values:Map<String,Int>,knees:Map<String,Int?>) {
-        scope.launch {
-            db.withTransaction {
-                val keys=listOf("check:$today")+knees.keys.map { "log:$it" }
-                val current=keys.mapNotNull { key -> journal.get(key)?.let { key to JSONObject(it) } }.toMap()
-                current.morningUpdates(today,values,knees).forEach { (key,row) ->
-                    journal.save(Entry(key,row.toString()))
-                }
+    suspend fun saveMorning(today:LocalDate,values:Map<String,Int>,knees:Map<String,Int?>) {
+        db.withTransaction {
+            val keys=listOf("check:$today")+knees.keys.map { "log:$it" }
+            val current=keys.mapNotNull { key -> journal.get(key)?.let { key to JSONObject(it) } }.toMap()
+            current.morningUpdates(today,values,knees).forEach { (key,row) ->
+                journal.save(Entry(key,row.toString()))
             }
         }
     }
