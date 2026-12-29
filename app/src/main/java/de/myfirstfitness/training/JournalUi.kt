@@ -271,7 +271,7 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
     }
 }
 
-@Composable fun Morning(db:Data,app:TrainingApp,today:LocalDate,manual:(String)->Unit) {
+@Composable fun Morning(db:Data,app:TrainingApp,today:LocalDate,onSaved:()->Unit,manual:(String)->Unit) {
     val key="check:$today"
     val check=db[key] ?: JSONObject()
     val sessions=db.plan().onDay(today).map { db.resolveSession(it) }
@@ -313,8 +313,26 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
         listOf("Müdigkeit","Muskelkater","Motivation","Beschwerden").forEach { name ->
             Score(name,values[name] ?: check.optInt(name,-1)) { values=values+(name to it) }
         }
-        Primary(if(db.containsKey(key))"Tagescheck aktualisieren" else "Tagescheck speichern") {
-            app.saveMorning(today,values,runs.associate { it.str("id") to knees[it.str("id")] })
+        val scope=rememberCoroutineScope()
+        var saving by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        if(failed) Notice("Tagescheck nicht gespeichert","Bitte versuche es erneut.")
+        Primary(if(db.containsKey(key))"Tagescheck aktualisieren" else "Tagescheck speichern",enabled=!saving) {
+            if(saving) return@Primary
+            saving=true
+            failed=false
+            scope.launch {
+                try {
+                    app.saveMorning(today,values,runs.associate { it.str("id") to knees[it.str("id")] })
+                } catch(e:CancellationException) {
+                    throw e
+                } catch(_:Exception) {
+                    saving=false
+                    failed=true
+                    return@launch
+                }
+                onSaved()
+            }
         }
     }
 }
