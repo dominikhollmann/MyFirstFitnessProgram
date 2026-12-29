@@ -120,11 +120,11 @@ internal suspend fun TrainingApp.storeGarmin(item:GarminItem,record:GarminRecord
         ensureIdle()
         val old=journal.get(item.key)?.let { JSONObject(it) }
         if(old!=null && old.str("reason").isEmpty()) return@withTransaction ""
-        if(record==null && old?.optBoolean("separate")==true) return@withTransaction reason
+        if(record==null && (old?.optBoolean("separate")==true || old?.has("mergeInto")==true)) return@withTransaction reason
         val why=if(record==null) reason else {
             val current=journal.all().associate { it.key to JSONObject(it.data) }
             val log=record.log
-            val match=if(old?.optBoolean("separate")==true) GarminMatch() else current.garminMatch(log)
+            val match=if(old?.optBoolean("separate")==true) GarminMatch() else current.garminMatch(log,old?.str("mergeInto").orEmpty())
             if(current.containsKey("log:"+log.str("id")) || current.logs().any { it.str("mergedGarminId")==item.id }) {
                 ""
             } else if(match.phone!=null) {
@@ -142,7 +142,7 @@ internal suspend fun TrainingApp.storeGarmin(item:GarminItem,record:GarminRecord
             }
         }
         journal.save(Entry(item.key,item.receipt(why).put("started",record?.log?.optLong("started"))
-            .put("elapsed",record?.log?.optLong("elapsed")).toString()))
+            .put("ended",record?.log?.optLong("ended")).put("elapsed",record?.log?.optLong("elapsed")).toString()))
         why
     }
 
@@ -183,7 +183,7 @@ class GarminWorker(context:Context,params:WorkerParameters):CoroutineWorker(cont
             val from=LocalDate.parse(prefs.getString("from",null))
             val today=LocalDate.now()
             val pending=app.journal.all().filter { it.key.startsWith("garmin:") }.map { JSONObject(it.data) }
-                .filter { it.optBoolean("separate") }.minOfOrNull { LocalDate.parse(it.getString("date")) }
+                .filter { it.optBoolean("separate") || it.has("mergeInto") }.minOfOrNull { LocalDate.parse(it.getString("date")) }
             val since=maxOf(from,minOf(pending ?: today,prefs.getString("through",null)?.let { LocalDate.parse(it).minusDays(30) } ?: from))
             var offset=0
             var imported=0
@@ -229,7 +229,9 @@ class GarminWorker(context:Context,params:WorkerParameters):CoroutineWorker(cont
                 prefs.edit().putLong("last",System.currentTimeMillis()).apply {
                     if(!incomplete) putString("through",today.toString())
                 }.apply()
-                status("$imported neu übernommen"+if(incomplete)" · Einzelne Dateien fehlen" else "")
+                val review=app.journal.all().count { it.key.startsWith("garmin:") && JSONObject(it.data).str("reason")==REVIEW_GARMIN }
+                status("$imported übernommen"+(if(review>0)" · $review zu prüfen" else "")+
+                    if(incomplete)" · Einzelne Dateien fehlen" else "")
                 if(imported>0 && app.driveEnabled()) app.queueDrive()
             }
             Result.success()

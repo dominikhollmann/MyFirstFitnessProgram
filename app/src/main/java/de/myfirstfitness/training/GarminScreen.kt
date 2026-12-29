@@ -101,15 +101,32 @@ import java.time.format.DateTimeFormatter
             if(row.str("reason")==REVIEW_GARMIN) {
                 val start=Instant.ofEpochMilli(row.getLong("started")).atZone(ZoneId.systemDefault())
                 Note(start.format(DateTimeFormatter.ofPattern("HH:mm"))+" Uhr · "+row.recordedTime())
-                fun decide(separate:Boolean) {
+                fun decide(separate:Boolean,mergeInto:String?=null) {
                     app.scope.launch {
                         app.db.withTransaction {
                             val current=app.journal.get(id)?.let { JSONObject(it) } ?: return@withTransaction
                             if(current.str("reason")!=REVIEW_GARMIN) return@withTransaction
-                            current.put("reason",if(separate) "Import vorgemerkt" else "").put("separate",separate)
+                            current.put("reason",when {
+                                mergeInto!=null -> "Zusammenführung vorgemerkt"
+                                separate -> "Import vorgemerkt"
+                                else -> ""
+                            }).put("separate",separate).put("mergeInto",mergeInto)
                             app.journal.save(Entry(id,current.toString()))
                         }
-                        if(separate) app.queueGarmin(true)
+                        if(separate || mergeInto!=null) app.queueGarmin(true)
+                    }
+                }
+                if(connected && !invalid) {
+                    val choices=db.mergeChoices(row)
+                    if(choices.isNotEmpty()) {
+                        Text("Gehören beide Aufzeichnungen zum selben Training?")
+                        Note("Handyzeit und Strecke bleiben erhalten. Garmin ergänzt Messwerte im gemeinsamen Zeitraum. Bei älteren Trainings können Pausenzeiten abweichen.")
+                        for(phone in choices) {
+                            val time=Instant.ofEpochMilli(phone.getLong("started")).atZone(ZoneId.systemDefault())
+                            Text("Handy · "+phone.title())
+                            Note(time.format(DateTimeFormatter.ofPattern("HH:mm"))+" Uhr · "+phone.recordedTime())
+                            Button(onClick={decide(false,phone.getString("id"))},shape=ControlShape) { Text("Mit diesem Training zusammenführen") }
+                        }
                     }
                 }
                 TextButton(onClick={decide(false)}) { Text("Schon erfasst · ignorieren") }
