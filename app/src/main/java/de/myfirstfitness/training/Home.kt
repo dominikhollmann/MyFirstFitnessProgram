@@ -235,6 +235,12 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                             }
                             db.plan().goalLabel(today)?.let { Text(it,Modifier.weight(1f,false),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold) }
                         }
+                        if(rememberGarminSettings(app)["invalid"]==true) Block {
+                            Head("Garmin-Import pausiert")
+                            Note("Der API-Schlüssel ist abgelaufen oder ungültig.")
+                            GarminKeyLink()
+                            TextButton(onClick={settingsOrigin="Heute";page="Garmin"}) { Text("Neuen Schlüssel eintragen ›") }
+                        }
                         val streak=db.returnKey(today)
                         if(streak!=null && !db.containsKey(streak)) Block {
                             Head("Wiedereinstieg planen?")

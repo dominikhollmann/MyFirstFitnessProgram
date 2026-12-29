@@ -47,7 +47,7 @@ private fun unseal(encoded:String):String {
 private val network=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 internal fun Context.queueGarmin(manual:Boolean=false) {
     val prefs=garminPrefs()
-    if(!prefs.contains("secret") || (!manual && !prefs.getBoolean("auto",false))) return
+    if(!prefs.contains("secret") || prefs.getBoolean("invalid",false) || (!manual && !prefs.getBoolean("auto",false))) return
     if(!manual && System.currentTimeMillis()-prefs.getLong("attempt",0)<900000L) return
     prefs.edit().putString("status","Warte auf Verbindung …").apply()
     WorkManager.getInstance(this).enqueueUniqueWork(immediate,ExistingWorkPolicy.KEEP,
@@ -71,8 +71,10 @@ internal fun Context.garminAuto(enabled:Boolean) {
 
 internal fun Context.connectGarmin(key:String,from:LocalDate) {
     require(key.isNotBlank() && key.none { it.isWhitespace() })
-    garminPrefs().edit().clear().putString("secret",seal(key)).putString("from",from.toString()).apply()
-    garminAuto(true)
+    val prefs=garminPrefs()
+    val auto=prefs.getBoolean("auto",true)
+    prefs.edit().remove("invalid").putString("secret",seal(key)).putString("from",from.toString()).apply()
+    if(auto) garminAuto(true) else queueGarmin(true)
 }
 
 internal fun Context.disconnectGarmin() {
@@ -138,7 +140,13 @@ class GarminWorker(context:Context,params:WorkerParameters):CoroutineWorker(cont
 
     override suspend fun doWork():Result=withContext(Dispatchers.IO) {
         val encoded=prefs.getString("secret",null) ?: return@withContext Result.success()
+        if(prefs.getBoolean("invalid",false)) return@withContext Result.success()
         if(!lock.tryLock()) return@withContext Result.success()
+        fun invalidKey():Result {
+            if(prefs.getString("secret",null)==encoded)
+                prefs.edit().putBoolean("invalid",true).remove("status").apply()
+            return Result.success()
+        }
         fun status(text:String) {
             if(prefs.getString("secret",null)==encoded) prefs.edit().putString("status",text).apply()
         }
@@ -151,9 +159,14 @@ class GarminWorker(context:Context,params:WorkerParameters):CoroutineWorker(cont
             prefs.edit().putLong("attempt",System.currentTimeMillis()).apply()
             status("Verbinde mit Garmin …")
             val secret=runCatching { unseal(encoded) }.getOrNull()
-                ?: return@withContext Result.success().also { status("Bitte den Garmin-Schlüssel erneut einrichten.") }
-            val token=requestGarmin("/personalapitoken-service/personal-api/personal-api-key/token","ApiKey $secret",true)
-                .toString(Charsets.UTF_8).trim()
+                ?: return@withContext invalidKey()
+            val token=try {
+                requestGarmin("/personalapitoken-service/personal-api/personal-api-key/token","ApiKey $secret",true)
+                    .toString(Charsets.UTF_8).trim()
+            } catch(e:GarminHttp) {
+                if(e.code==400) return@withContext invalidKey()
+                throw e
+            }
             require(token.isNotBlank())
             val from=LocalDate.parse(prefs.getString("from",null))
             val today=LocalDate.now()
@@ -209,7 +222,7 @@ class GarminWorker(context:Context,params:WorkerParameters):CoroutineWorker(cont
         } catch(e:CancellationException) { throw e }
         catch(e:GarminHttp) {
             when(e.code) {
-                401,403 -> { status("Zugriff abgelehnt. Bitte Garmin-Schlüssel und Ablaufdatum prüfen.");Result.success() }
+                401,403 -> invalidKey()
                 429 -> retry("Garmin-Anfragelimit erreicht. Später erneut versuchen.")
                 else -> retry("Garmin meldet HTTP "+e.code+". Abgleich unvollständig.")
             }
