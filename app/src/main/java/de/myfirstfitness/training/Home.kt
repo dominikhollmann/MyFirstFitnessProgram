@@ -324,12 +324,7 @@ val fullDate: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d. MMMM",Lo
                         day=db.plan().items("sessions").first { it.str("id")==id }.str("date")
                         page="Nachtragen"
                     }
-                    "Statistik" -> {
-                        Stats(db,skipped={detailOrigin="Statistik";details(it)}) {
-                            detailOrigin="Statistik";selected=it;page="Training"
-                        }
-                        Primary("Einheit nachtragen",icon=Icons.Rounded.Add) {day=today.toString();selected="";page="Nachtragen"}
-                    }
+                    "Statistik" -> Stats(db,app,today)
                 }
             }
         }

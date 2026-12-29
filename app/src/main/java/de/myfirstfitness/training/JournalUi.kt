@@ -27,7 +27,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.*
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable fun Score(label:String,value:Int,update:(Int)->Unit) {
     Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth()) {
@@ -333,52 +332,6 @@ internal val distanceInput = Regex("[0-9]*([.,][0-9]*)?")
                 }
                 onSaved()
             }
-        }
-    }
-}
-
-@Composable fun Stats(db:Data,skipped:(JSONObject)->Unit,open:(String)->Unit) {
-    var mode by rememberSaveable {mutableIntStateOf(0)}
-    val logs=db.logs().filter { mode==0 || it.isTraining()==(mode==1) }
-    PageTitle("Statistik")
-    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        listOf("Gesamt","Mit Plan","Ohne Plan").forEachIndexed { index,name ->
-            FilterChip(mode==index,{mode=index},{Text(name,style=MaterialTheme.typography.labelMedium)})
-        }
-    }
-    val start=LocalDate.now().minusDays(6)
-    val week=logs.filter { it.str("date")>=start.toString() }
-    Block {
-        Head("Letzte 7 Tage")
-        val times=(0..6).map { i->week.filter { it.str("date")==start.plusDays(i.toLong()).toString() }.sumOf {it.optLong("elapsed")} }
-        val unknown=week.filter { it.manualSwim() && (!it.has("elapsed") || !it.has("meters")) }
-        val totalTime=if(week.isNotEmpty() && week.none { it.has("elapsed") }) "–" else (times.sum()/60).toString()
-        val totalKm=if(week.isNotEmpty() && week.none { it.has("meters") }) "–" else "%.1f".format(week.sumOf { it.optDouble("meters",0.0) }/1000)
-        Text("$totalTime min · $totalKm km")
-        if(unknown.isNotEmpty()) Note("Summen enthalten nur eingetragene Zeiten und Strecken.")
-        times.forEachIndexed { i,t ->
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(start.plusDays(i.toLong()).format(DateTimeFormatter.ofPattern("EE",Locale.GERMAN)),Modifier.width(38.dp))
-                LinearProgressIndicator(progress={t.toFloat()/times.max().coerceAtLeast(1)},modifier=Modifier.weight(1f))
-                val missing=unknown.any { !it.has("elapsed") && it.str("date")==start.plusDays(i.toLong()).toString() }
-                Text(if(t==0L && missing) "  –" else "  "+(t/60)+" min",fontSize=13.sp)
-            }
-        }
-    }
-    if(week.any { it.bars().size>1 }) Block {
-        Head("Zeit je Sportart")
-        week.flatMap { it.statsParts() }.groupBy { it.str("sport") }.forEach { (name,list) ->
-            Text(name+" · "+if(list.none { it.has("elapsed") }) "–" else clock(list.sumOf { it.optLong("elapsed") }))
-        }
-    }
-    Head("Verlauf")
-    val history=remember(db,mode) { db.historyRows(logs,includeSkipped=mode!=2) }
-    if(logs.isNotEmpty()) Note("Zum Bearbeiten oder Löschen eine Aktivität antippen.")
-    if(history.isEmpty()) Note("Noch keine passenden Aktivitäten.")
-    history.forEach { row ->
-        val s=row.entry
-        SportRow(s.str("sport"),s.title(),s.str("date")+" · "+row.result.label,mark=row.result.mark,bars=s.bars()) {
-            if(row.result.mark==DayMark.SKIPPED) skipped(s) else open("log:"+s.str("id"))
         }
     }
 }
