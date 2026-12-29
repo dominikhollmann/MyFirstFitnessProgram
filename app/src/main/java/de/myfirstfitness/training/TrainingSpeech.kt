@@ -57,14 +57,29 @@ internal fun JSONObject.countdownSpeech(previousElapsed:Long):String? {
 
 // Do not tell a runner to turn around on a commute. Keep the existing speed-aware
 // return calculation separate from ordinary duration/distance milestones.
-internal fun JSONObject.midpointSpeech():String? {
-    if(optBoolean("turned") || str("sport") !in listOf("Laufen","Radfahren")) return null
-    val tasks=steps()
-    if(tasks.isEmpty() || tasks.any { it.optBoolean("transition") || (!it.has("meters") && !it.has("seconds")) }) return null
-    val index=optInt("index")
-    val distance=optDouble("meters",0.0)
-    val active=optLong("elapsed")
-    val segment=distance-optDouble("startMeters",0.0)
+internal fun JSONObject.midpointSpeech(announce:((String)->Boolean)?=null):String? {
+    val all=steps()
+    val current=optInt("index")
+    val step=all.getOrNull(current) ?: return null
+    val sport=step.str("sport").ifBlank { str("sport") }
+    if(step.optBoolean("transition") || sport !in listOf("Laufen","Radfahren")) return null
+    val block=step.optInt("blockIndex")
+    fun sameBlock(x:JSONObject)=!x.optBoolean("transition") && x.optInt("blockIndex")==block &&
+        x.str("sport").ifBlank { str("sport") }==sport
+    var first=current
+    while(first>0 && sameBlock(all[first-1])) first--
+    // Keep the flag across pauses, process restarts and corrections to earlier steps.
+    val flag=if(first==0) "turned" else "turned:$first"
+    if(optBoolean(flag)) return null
+    var end=current+1
+    while(end<all.size && sameBlock(all[end])) end++
+    val tasks=all.subList(first,end)
+    if(tasks.any { !it.has("meters") && !it.has("seconds") }) return null
+    val index=current-first
+    val segment=optDouble("meters",0.0)-optDouble("startMeters",0.0)
+    val completed=tasks.subList(0,index)
+    val distance=if(first==0) optDouble("meters",0.0) else segment+completed.sumOf { it.optDouble("actualMeters",0.0) }
+    val active=if(first==0) optLong("elapsed") else phaseTime()+completed.sumOf { it.optLong("actual") }
     val back=optJSONObject("source")?.str("route")=="Hin und zurück"
     val timed=tasks.all { it.has("seconds") }
     val byDistance=tasks.all { it.has("meters") }
@@ -75,10 +90,16 @@ internal fun JSONObject.midpointSpeech():String? {
         else -> turnDue(distance,active,tasks,index,phaseTime(),segment)
     }
     if(!reached) return null
-    return when {
+    val message=when {
         back -> "Wendepunkt erreicht. Jetzt umdrehen."
+        tasks.size!=all.size -> if(sport=="Laufen") "Halbzeit beim Laufen." else "Halbzeit beim Radfahren."
         timed -> "Halbzeit. Die Hälfte der Trainingszeit ist geschafft."
         byDistance -> "Die Hälfte der Strecke ist geschafft."
         else -> "Ungefähr die Hälfte geschafft."
     }
+    if(announce!=null) {
+        if(!announce(message)) return null
+        put(flag,true)
+    }
+    return message
 }
