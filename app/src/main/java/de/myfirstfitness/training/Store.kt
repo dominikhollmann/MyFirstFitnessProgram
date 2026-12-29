@@ -84,8 +84,8 @@ class TrainingApp : Application() {
         scope.launch {
             db.withTransaction {
                 val latest=journal.get(key)?.let { JSONObject(it) } ?: return@withTransaction
-                if(latest.has("mergedGarminId") && !original.has("mergedGarminId")) {
-                    for(field in listOf("mergedGarminId","calories","stepCount","stepCountEstimated","avgCadenceSpm",
+                if(latest.has("mergedGarminId") && latest.str("mergedGarminId")!=original.str("mergedGarminId")) {
+                    for(field in listOf("mergedGarminId","garminLinks","calories","stepCount","stepCountEstimated","avgCadenceSpm",
                         "avgStepLengthCm","stepLengthEstimated","runningOverlapOnly","runWindows","heartRate","blockResults","steps"))
                         if(latest.has(field)) edited.put(field,latest.get(field))
                 }

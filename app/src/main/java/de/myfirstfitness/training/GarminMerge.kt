@@ -6,8 +6,7 @@ import kotlin.math.*
 
 private fun List<Double>.mean()=takeIf { it.isNotEmpty() }?.average()?.roundToInt()
 
-internal fun JSONObject.addRunning(readings:List<RunningSample>) {
-    val end=optLong("elapsed")*1000
+internal fun JSONObject.addRunning(readings:List<RunningSample>,offset:Long=0,end:Long=optLong("elapsed")*1000) {
     val valid=readings.filter { it.ms in 0 until end }
     if(!has("stepCount")) {
         // Integrate only observed intervals. Do not extrapolate across signal losses.
@@ -22,7 +21,7 @@ internal fun JSONObject.addRunning(readings:List<RunningSample>) {
     for((start,group) in valid.groupBy { it.ms/30000*30 }.toSortedMap()) {
         val cadence=group.mapNotNull { it.spm }.mean()
         val length=group.mapNotNull { it.cm }.mean()
-        windows.put(JSONObject().put("startS",start).put("cadenceSpm",cadence).put("stepLengthCm",length))
+        windows.put(JSONObject().put("startS",start+offset/1000).put("cadenceSpm",cadence).put("stepLengthCm",length))
     }
     if(windows.length()>0) put("runWindows",windows)
     if(!has("avgCadenceSpm")) put("avgCadenceSpm",valid.mapNotNull { it.spm }.mean())
@@ -63,24 +62,46 @@ private fun JSONObject.activeTimes():List<Active> {
     return (0..resume.size).map { i ->
         val anchor=resume.getOrNull(i-1)
         Active(anchor?.getLong("stamp") ?: getLong("started"),anchor?.getLong("ms") ?: 0L,
-            resume.getOrNull(i)?.getLong("ms") ?: optLong("elapsed")*1000)
+            resume.getOrNull(i)?.getLong("ms") ?: (optLong("elapsed")-(optJSONObject("swimActual")?.optLong("elapsed") ?: 0L))*1000)
     }
 }
 
 internal const val REVIEW_GARMIN="Ähnliche Aufzeichnung vorhanden"
 internal data class GarminMatch(val phone:JSONObject?=null,val reason:String="")
 
-internal fun Data.mergeChoices(row:JSONObject):List<JSONObject> {
-    val sport=garminSport(row.str("type")) ?: return emptyList()
-    val start=row.optLong("started")
-    val end=row.optLong("ended",start+row.optLong("elapsed")*1000)
-    if(sport !in listOf("Laufen","Radfahren") || start<=0) return emptyList()
-    return logs().filter { log ->
-        log.bars()==listOf(sport) && !log.optBoolean("manual") && !log.optBoolean("pending") &&
-            !log.has("garminId") && !log.has("mergedGarminId") && !log.has("swimActual") &&
-            log.optLong("started")>0 && log.activeTimes().any { it.stamp<end && it.until>start }
-    }
+// Keep the phone's active clock, but intersect it with the requested sport only.
+private fun JSONObject.blockTimes(span:Span)=activeTimes().mapNotNull { interval ->
+    val start=max(interval.ms,span.from)
+    val end=min(interval.end,span.to)
+    if(start<end) Active(interval.stamp+start-interval.ms,start,end) else null
 }
+
+internal data class GarminBlock(val span:Span,val start:Long)
+
+internal fun JSONObject.garminBlock(sport:String,start:Long,end:Long):GarminBlock? {
+    if(sport !in listOf("Laufen","Radfahren") || optBoolean("manual") || optBoolean("pending") ||
+        has("garminId") || optLong("started")<=0) return null
+    val linked=optJSONObject("garminLinks")
+    if(linked?.has(sport)==true || (linked==null && has("mergedGarminId"))) return null
+    val blocks=if(bars()==listOf(sport)) {
+        listOf(Span(sport,0,0,optLong("elapsed")*1000,optDouble("meters",0.0)))
+    } else {
+        if(items("blockResults").isEmpty()) return null
+        spans().filter { it.sport==sport }
+    }
+    return blocks.mapNotNull { span ->
+        val times=blockTimes(span)
+        if(times.any { it.stamp<end && it.until>start }) GarminBlock(span,times.first().stamp) else null
+    }.singleOrNull()
+}
+
+internal fun JSONObject.reviewBlock(row:JSONObject):GarminBlock? {
+    val start=row.optLong("started")
+    return garminBlock(garminSport(row.str("type")) ?: return null,start,
+        row.optLong("ended",start+row.optLong("elapsed")*1000))
+}
+
+internal fun Data.mergeChoices(row:JSONObject)=logs().filter { it.reviewBlock(row)!=null }
 
 internal fun Data.garminMatch(watch:JSONObject,chosen:String=""):GarminMatch {
     val sport=watch.str("sport")
@@ -97,11 +118,9 @@ internal fun Data.garminMatch(watch:JSONObject,chosen:String=""):GarminMatch {
     val review=GarminMatch(reason=REVIEW_GARMIN)
     if(possible.isEmpty() && chosen.isEmpty()) return GarminMatch()
     val phone=(if(chosen.isEmpty()) possible.singleOrNull() else possible.singleOrNull { it.str("id")==chosen }) ?: return review
-    if(sport !in listOf("Laufen","Radfahren") || phone.optBoolean("manual") || phone.has("garminId") ||
-        phone.has("mergedGarminId") || phone.optBoolean("pending") || phone.bars()!=listOf(sport) ||
-        !phone.has("started") || phone.has("swimActual")) return review
-    val times=phone.activeTimes()
-    val length=phone.optLong("elapsed")*1000
+    val span=phone.garminBlock(sport,start,end)?.span ?: return review
+    val times=phone.blockTimes(span)
+    val length=span.to-span.from
     val watchLength=watch.optLong("elapsed")*1000
     val watchTimes=watch.activeTimes()
     var cursor=0
@@ -115,19 +134,24 @@ internal fun Data.garminMatch(watch:JSONObject,chosen:String=""):GarminMatch {
         }
     }
     // Old recordings with substantial unlocated pauses cannot be aligned safely.
-    val stopped=phone.optLong("timerStopped",phone.optLong("ended",times.last().until))
+    val full=phone.activeTimes()
+    val stopped=phone.optLong("timerStopped",phone.optLong("ended",full.last().until))
     if(length<=0 || watchLength<=0 || overlap<=0 ||
-        listOf(times,watchTimes).any { intervals -> intervals.any { it.end<it.ms } ||
+        listOf(full,watchTimes).any { intervals -> intervals.any { it.end<it.ms } ||
             intervals.zipWithNext().any { (a,b) -> a.until>b.stamp } } ||
-        (chosen.isEmpty() && (abs(stopped-times.last().until)>15000 || overlap<0.7*max(length,watchLength)))) return review
+        (chosen.isEmpty() && (abs(stopped-full.last().until)>15000 || overlap<0.7*max(length,watchLength)))) return review
     return GarminMatch(phone)
 }
 
 internal data class Supplement(val log:JSONObject,val extra:List<Pulse>)
 
 internal fun JSONObject.supplement(watch:GarminRecording,existing:List<Pulse>):Supplement {
-    val result=copyJson().put("mergedGarminId",watch.log.getString("garminId"))
-    val times=activeTimes()
+    val src=watch.log
+    val sport=src.str("sport")
+    val span=requireNotNull(garminBlock(sport,src.getLong("started"),src.getLong("ended"))).span
+    val result=copyJson().put("mergedGarminId",src.getString("garminId"))
+    result.put("garminLinks",(result.optJSONObject("garminLinks") ?: JSONObject()).put(sport,src.getString("garminId")))
+    val times=blockTimes(span)
     fun activeMs(stamp:Long):Long? {
         val pos=times.binarySearchBy(stamp) { it.stamp }
         val interval=times.getOrNull(if(pos>=0) pos else -pos-2) ?: return null
@@ -150,20 +174,30 @@ internal fun JSONObject.supplement(watch:GarminRecording,existing:List<Pulse>):S
     }
     if(extra.isNotEmpty()) {
         val all=(existing+extra).sortedBy { it.elapsedMs }
-        result.put("heartRate",result.recordPulseResults(all,optLong("elapsed")*1000))
+        val end=activeTimes().last().end
+        if(bars().size==1) result.put("heartRate",result.recordPulseResults(all,end))
+        else {
+            // Recompute only affected summaries. Other blocks may have manual corrections.
+            result.put("heartRate",pulseSummary(all,end))
+            val affected=extra.map { it.step }.toSet()
+            val byStep=all.groupBy { it.step }
+            for(i in affected) steps[i].put("heartRate",pulseSummary(byStep[i].orEmpty(),ends[i]))
+            val block=result.items("blockResults").single { it.str("sport")==sport && it.optInt("blockIndex")==span.block }
+            block.put("heartRate",pulseSummary(all.filter { it.elapsedMs in span.from until span.to },span.to))
+        }
     }
-    val src=watch.log
     val watchTimes=src.activeTimes()
     val sameBounds=times.size==watchTimes.size && times.zip(watchTimes).all { (a,b) ->
         abs(a.stamp-b.stamp)<=5000 && abs(a.until-b.until)<=5000
-    } && abs(src.getLong("ended")-times.last().until)<=5000 && abs(src.optLong("elapsed")-optLong("elapsed"))<=5
+    } && abs(src.getLong("ended")-times.last().until)<=5000 && abs(src.optLong("elapsed")*1000-(span.to-span.from))<=5000
     if(sameBounds) {
-        for(key in listOf("calories","stepCount","stepCountEstimated","avgCadenceSpm","avgStepLengthCm","stepLengthEstimated"))
+        if(bars().size==1 && !result.has("calories")) result.put("calories",src.opt("calories"))
+        for(key in listOf("stepCount","stepCountEstimated","avgCadenceSpm","avgStepLengthCm","stepLengthEstimated"))
             if(!result.has(key)) result.put(key,src.opt(key))
     }
-    if(str("sport")=="Laufen") {
-        val filtered=watch.running.mapNotNull { r -> activeMs(r.stamp)?.let { r.copy(ms=it) } }
-        result.addRunning(filtered)
+    if(sport=="Laufen") {
+        val filtered=watch.running.mapNotNull { r -> activeMs(r.stamp)?.let { r.copy(ms=it-span.from) } }
+        result.addRunning(filtered,span.from,span.to-span.from)
         if(!sameBounds && filtered.isNotEmpty()) result.put("runningOverlapOnly",true)
     }
     return Supplement(result,extra)

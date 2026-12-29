@@ -125,7 +125,9 @@ internal suspend fun TrainingApp.storeGarmin(item:GarminItem,record:GarminRecord
             val current=journal.all().associate { it.key to JSONObject(it.data) }
             val log=record.log
             val match=if(old?.optBoolean("separate")==true) GarminMatch() else current.garminMatch(log,old?.str("mergeInto").orEmpty())
-            if(current.containsKey("log:"+log.str("id")) || current.logs().any { it.str("mergedGarminId")==item.id }) {
+            if(current.containsKey("log:"+log.str("id")) || current.logs().any {
+                it.str("mergedGarminId")==item.id || it.optJSONObject("garminLinks")?.str(log.str("sport"))==item.id
+            }) {
                 ""
             } else if(match.phone!=null) {
                 val id=match.phone.getString("id")

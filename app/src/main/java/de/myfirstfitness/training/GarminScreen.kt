@@ -122,12 +122,14 @@ import java.time.format.DateTimeFormatter
                         Text("Gehören beide Aufzeichnungen zum selben Training?")
                         Note("Handyzeit und Strecke bleiben erhalten. Garmin ergänzt Messwerte im gemeinsamen Zeitraum. Bei älteren Trainings können Pausenzeiten abweichen.")
                         for(phone in choices) {
-                            val time=Instant.ofEpochMilli(phone.getLong("started")).atZone(ZoneId.systemDefault())
+                            val block=phone.reviewBlock(row) ?: continue
+                            val time=Instant.ofEpochMilli(block.start).atZone(ZoneId.systemDefault())
                             Text("Handy · "+phone.title())
-                            Note(time.format(DateTimeFormatter.ofPattern("HH:mm"))+" Uhr · "+phone.recordedTime())
+                            Note(block.span.sport+" · "+time.format(DateTimeFormatter.ofPattern("HH:mm"))+" Uhr · "+
+                                clock((block.span.to-block.span.from)/1000))
                             Button(onClick={decide(false,phone.getString("id"))},shape=ControlShape) { Text("Mit diesem Training zusammenführen") }
                         }
-                    }
+                    } else Note("Kein eindeutig überlappender Lauf- oder Radblock verfügbar. Prüfe Sportart und Zeiten im Kalender.")
                 }
                 TextButton(onClick={decide(false)}) { Text("Schon erfasst · ignorieren") }
                 if(connected && !invalid) TextButton(onClick={decide(true)}) { Text("Als eigene Einheit importieren") }
